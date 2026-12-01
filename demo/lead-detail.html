@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lead details · Medviber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+</head>
+<body data-page="lead-detail">
+  <aside id="sidebar"></aside>
+  <div class="lg:pl-64">
+    <header id="topbar"></header>
+    <main class="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8">
+      <a href="leads.html" class="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900"><i data-lucide="arrow-left" class="h-4 w-4"></i>All leads</a>
+
+      <!-- Header -->
+      <section id="head" class="mv-card p-5 sm:p-6"></section>
+
+      <div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <!-- Main column -->
+        <div class="xl:col-span-2">
+          <div class="mv-card">
+            <div class="mv-scroll flex gap-6 overflow-x-auto border-b border-slate-100 px-5" role="tablist" id="tabs"></div>
+            <div class="p-5 sm:p-6">
+              <div data-panel="overview" data-group="lead" id="p-overview"></div>
+              <div data-panel="demos" data-group="lead" id="p-demos" class="hidden"></div>
+              <div data-panel="proposal" data-group="lead" id="p-proposal" class="hidden"></div>
+              <div data-panel="activity" data-group="lead" id="p-activity" class="hidden"></div>
+              <div data-panel="notes" data-group="lead" id="p-notes" class="hidden"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Side column -->
+        <aside class="space-y-6" id="side"></aside>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    MV.ready(() => {
+      const lead = MV.lead(MV.param('id')) || MV.lead('L-1039');
+      document.title = `${lead.company} · Medviber`;
+      const stageIdx = () => MV.salesStages.findIndex((s) => s.id === lead.stage);
+      const demo = lead.demoId ? MV.demo(lead.demoId) : null;
+      const proposal = lead.proposalId ? MV.proposal(lead.proposalId) : null;
+      const owner = MV.member(lead.owner);
+      const shareUrl = `https://review.medviber.com/d/${(lead.demoId || 'new').toLowerCase()}-${lead.id.toLowerCase().replace('l-', '')}x7`;
+
+      /* ---------- Header ---------- */
+      function head() {
+        const idx = stageIdx();
+        const next = MV.salesStages[idx + 1];
+        const primary = lead.projectId
+          ? `<a href="project-detail.html?id=${lead.projectId}" class="${MV.btn.primary}"><i data-lucide="folder-open" class="h-4 w-4"></i>Open project ${lead.projectId}</a>`
+          : lead.stage === 'confirmed'
+          ? `<button class="${MV.btn.primary}" data-open-modal="m-convert"><i data-lucide="rocket" class="h-4 w-4"></i>Convert to project</button>`
+          : `<button class="${MV.btn.primary}" id="advance"><i data-lucide="arrow-right" class="h-4 w-4"></i>Move to ${next.short}</button>`;
+
+        const steps = [...MV.salesStages, { id: 'customer', label: 'Customer', icon: 'party-popper' }];
+        MV.$('#head').innerHTML = `
+          <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+            <div class="flex items-start gap-4">
+              ${MV.orgLogo(lead.company, 'bg-gradient-to-br from-slate-700 to-slate-900', 'h-14 w-14 text-lg')}
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">${lead.company}</h1>
+                  ${MV.stageBadge(lead.stage)} ${MV.badge(lead.priority + ' priority', MV.tone(lead.priority))}
+                </div>
+                <div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
+                  <span class="inline-flex items-center gap-1.5"><i data-lucide="hash" class="h-3.5 w-3.5"></i>${lead.id}</span>
+                  <span class="inline-flex items-center gap-1.5"><i data-lucide="building-2" class="h-3.5 w-3.5"></i>${lead.type}</span>
+                  <span class="inline-flex items-center gap-1.5"><i data-lucide="map-pin" class="h-3.5 w-3.5"></i>${lead.city}</span>
+                  <span class="inline-flex items-center gap-1.5"><i data-lucide="calendar" class="h-3.5 w-3.5"></i>Received ${MV.date(lead.received)}</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              ${lead.stage !== 'confirmed' ? `<button class="${MV.btn.secondary}" data-open-modal="m-demo"><i data-lucide="clapperboard" class="h-4 w-4 text-slate-400"></i>Request demo</button>` : ''}
+              ${primary}
+              <div class="relative" data-dropdown>
+                <button class="${MV.btn.secondary} !px-2.5" data-dropdown-btn><i data-lucide="more-horizontal" class="h-4 w-4"></i></button>
+                <div data-dropdown-menu class="mv-menu hidden absolute right-0 z-30 mt-2 w-48 rounded-xl bg-white p-1.5 shadow-pop ring-1 ring-slate-900/5">
+                  <button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-50" data-toast="Lead edit form (demo)" data-toast-tone="blue"><i data-lucide="pencil" class="h-4 w-4 text-slate-400"></i>Edit lead</button>
+                  <button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-50" data-toast="Lead reassigned"><i data-lucide="user-round-cog" class="h-4 w-4 text-slate-400"></i>Reassign</button>
+                  <button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-rose-600 hover:bg-rose-50" data-toast="Lead marked as lost" data-toast-tone="red"><i data-lucide="circle-x" class="h-4 w-4"></i>Mark as lost</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stepper -->
+          <ol class="mt-6 grid grid-cols-5 gap-2">
+            ${steps.map((s, i) => {
+              const done = lead.projectId ? true : i < idx;
+              const cur = !lead.projectId && i === idx;
+              return `
+                <li class="min-w-0">
+                  <div class="h-1.5 rounded-full ${done ? 'bg-brand-500' : cur ? 'bg-gradient-to-r from-brand-500 to-brand-200' : 'bg-slate-100'}"></div>
+                  <div class="mt-2 flex items-center gap-1.5">
+                    <span class="grid h-5 w-5 shrink-0 place-items-center rounded-full ${done ? 'bg-brand-600 text-white' : cur ? 'bg-brand-100 text-brand-700 ring-2 ring-brand-500' : 'bg-slate-100 text-slate-400'}">
+                      <i data-lucide="${done ? 'check' : s.icon}" class="h-3 w-3"></i>
+                    </span>
+                    <span class="truncate text-xs font-medium ${done || cur ? 'text-slate-800' : 'text-slate-400'} max-sm:hidden">${s.short || s.label}</span>
+                  </div>
+                </li>`;
+            }).join('')}
+          </ol>`;
+        const adv = MV.$('#advance');
+        if (adv) adv.addEventListener('click', () => {
+          const n = MV.salesStages[stageIdx() + 1];
+          lead.stage = n.id;
+          renderAll();
+          MV.toast(`Moved to <b>${n.label}</b>`, 'brand');
+        });
+      }
+
+      /* ---------- Tabs ---------- */
+      function tabs() {
+        const t = [
+          ['overview', 'Overview', 'layout-list'],
+          ['demos', 'Demo videos', 'clapperboard', demo ? demo.versions.length || 1 : 0],
+          ['proposal', 'Proposal', 'file-text', proposal ? 1 : 0],
+          ['activity', 'Activity', 'history'],
+          ['notes', 'Notes', 'sticky-note', 2],
+        ];
+        const want = MV.param('tab') || 'overview';
+        MV.$('#tabs').innerHTML = t.map(([id, label, icon, c]) => `
+          <button class="mv-tab" data-tab="${id}" data-group="lead" aria-selected="${id === want}"><i data-lucide="${icon}" class="h-4 w-4"></i>${label}${c ? `<span class="mv-tab-count">${c}</span>` : ''}</button>`).join('');
+        MV.$$('[data-panel][data-group="lead"]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== want));
+      }
+
+      /* ---------- Overview ---------- */
+      function overview() {
+        const facts = [
+          ['Specialty', lead.specialty, 'stethoscope'],
+          ['Video type', lead.videoType, 'video'],
+          ['Estimated value', MV.inr(lead.value), 'indian-rupee'],
+          ['Source', lead.source, 'radar'],
+          ['Languages', lead.requirement.match(/Hindi|Marathi|Tamil|Malayalam/g) ? ['English', ...new Set(lead.requirement.match(/Hindi|Marathi|Tamil|Malayalam/g))].join(', ') : 'English', 'languages'],
+          ['Target audience', /doctor|detailing|CME|KOL|field force/i.test(lead.requirement) ? 'Doctors / HCPs' : 'Patients & caregivers', 'users'],
+        ];
+        MV.$('#p-overview').innerHTML = `
+          <h3 class="text-sm font-semibold text-slate-900">Client brief</h3>
+          <div class="mt-3 rounded-xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-700 ring-1 ring-inset ring-slate-100">
+            <i data-lucide="quote" class="mb-1 h-4 w-4 text-slate-300"></i>
+            ${lead.requirement}
+          </div>
+
+          <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            ${facts.map(([k, v, i]) => `
+              <div class="flex items-start gap-3 rounded-xl p-3 ring-1 ring-inset ring-slate-100">
+                <i data-lucide="${i}" class="mt-0.5 h-4 w-4 text-slate-400"></i>
+                <div class="min-w-0"><p class="text-xs text-slate-500">${k}</p><p class="truncate text-sm font-medium text-slate-900">${v}</p></div>
+              </div>`).join('')}
+          </div>
+
+          <div class="mt-6 flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-900">Attachments</h3>
+            <button class="text-sm font-medium text-brand-700 hover:underline" data-toast="File picker opened (demo)" data-toast-tone="blue">+ Add file</button>
+          </div>
+          <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            ${[
+              ['file-text', 'text-rose-500 bg-rose-50', `${lead.company.split(' ')[0]}_Brief.pdf`, '1.2 MB · uploaded by ' + owner.name.split(' ')[0]],
+              ['image', 'text-sky-500 bg-sky-50', 'Reference_style_frames.zip', '18.4 MB · from client email'],
+              ['link', 'text-violet-500 bg-violet-50', 'YouTube reference video', 'youtube.com/watch?v=…'],
+            ].map(([i, c, n, m]) => `
+              <a href="#" class="group flex items-center gap-3 rounded-xl p-3 ring-1 ring-inset ring-slate-100 hover:bg-slate-50">
+                <span class="grid h-10 w-10 place-items-center rounded-lg ${c}"><i data-lucide="${i}" class="h-5 w-5"></i></span>
+                <div class="min-w-0 flex-1"><p class="truncate text-sm font-medium text-slate-800">${n}</p><p class="truncate text-xs text-slate-500">${m}</p></div>
+                <i data-lucide="download" class="h-4 w-4 text-slate-300 group-hover:text-slate-500"></i>
+              </a>`).join('')}
+          </div>`;
+      }
+
+      /* ---------- Demo videos ---------- */
+      function demos() {
+        if (!demo) {
+          MV.$('#p-demos').innerHTML = `
+            <div class="flex flex-col items-center px-6 py-12 text-center">
+              <span class="grid h-14 w-14 place-items-center rounded-2xl bg-violet-50 text-violet-600 ring-1 ring-violet-100"><i data-lucide="clapperboard" class="h-6 w-6"></i></span>
+              <h3 class="mt-4 text-base font-semibold text-slate-900">No demo video yet</h3>
+              <p class="mt-1 max-w-sm text-sm text-slate-500">Request a watermarked demo based on the client’s brief. The creative team gets notified with the requirements and deadline.</p>
+              <button class="${MV.btn.primary} mt-5" data-open-modal="m-demo"><i data-lucide="plus" class="h-4 w-4"></i>Request demo video</button>
+            </div>`;
+          return;
+        }
+        const latest = demo.versions[0];
+        MV.$('#p-demos').innerHTML = `
+          <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
+            <div class="lg:col-span-3">
+              <a href="client-review.html?demo=${demo.id}" target="_blank" class="block">${MV.thumb(demo.theme, { size: 'lg', duration: demo.duration, label: latest ? 'v' + latest.v + ' · Watermarked' : 'In production' })}</a>
+              <div class="mt-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 class="text-base font-semibold text-slate-900">${demo.title}</h3>
+                  <p class="mt-0.5 text-sm text-slate-500">${demo.id} · ${demo.duration} · by ${MV.member(demo.assignee).name}</p>
+                </div>
+                ${MV.badge(demo.status)}
+              </div>
+            </div>
+            <div class="space-y-4 lg:col-span-2">
+              <div class="rounded-xl bg-gradient-to-br from-brand-50 to-white p-4 ring-1 ring-inset ring-brand-100">
+                <p class="flex items-center gap-2 text-sm font-semibold text-slate-900"><i data-lucide="link-2" class="h-4 w-4 text-brand-600"></i>Client review link</p>
+                <p class="mt-1 text-xs text-slate-500">Client can watch, comment and approve — no login needed.</p>
+                <div class="mt-3 flex items-center gap-2 rounded-lg bg-white p-1.5 pl-3 ring-1 ring-slate-200">
+                  <span class="min-w-0 flex-1 truncate font-mono text-xs text-slate-600">${shareUrl}</span>
+                  <button class="${MV.btn.primary} !px-2.5 !py-1.5 text-xs" data-copy="${shareUrl}"><i data-lucide="copy" class="h-3.5 w-3.5"></i>Copy</button>
+                </div>
+                <div class="mt-3 grid grid-cols-3 gap-2 text-center">
+                  <div class="rounded-lg bg-white p-2 ring-1 ring-slate-100"><p class="text-base font-bold text-slate-900">${demo.views}</p><p class="text-[11px] text-slate-500">Views</p></div>
+                  <div class="rounded-lg bg-white p-2 ring-1 ring-slate-100"><p class="text-base font-bold text-slate-900">${demo.views ? '82%' : '—'}</p><p class="text-[11px] text-slate-500">Watched</p></div>
+                  <div class="rounded-lg bg-white p-2 ring-1 ring-slate-100"><p class="text-base font-bold text-slate-900">${demo.versions.length ? 2 : 0}</p><p class="text-[11px] text-slate-500">Comments</p></div>
+                </div>
+                <div class="mt-3 flex gap-2">
+                  <button class="${MV.btn.secondary} flex-1 !py-1.5 text-xs" data-toast="Demo link sent to ${lead.email}"><i data-lucide="mail" class="h-3.5 w-3.5"></i>Email</button>
+                  <button class="${MV.btn.secondary} flex-1 !py-1.5 text-xs" data-toast="WhatsApp message prepared"><i data-lucide="message-circle" class="h-3.5 w-3.5"></i>WhatsApp</button>
+                </div>
+              </div>
+              <label class="flex items-center justify-between rounded-xl p-3 text-sm ring-1 ring-inset ring-slate-100">
+                <span class="flex items-center gap-2 text-slate-700"><i data-lucide="droplets" class="h-4 w-4 text-slate-400"></i>Watermark on shared link</span>
+                <button type="button" class="mv-switch" aria-checked="true"></button>
+              </label>
+              <label class="flex items-center justify-between rounded-xl p-3 text-sm ring-1 ring-inset ring-slate-100">
+                <span class="flex items-center gap-2 text-slate-700"><i data-lucide="download" class="h-4 w-4 text-slate-400"></i>Allow client download</span>
+                <button type="button" class="mv-switch" aria-checked="false"></button>
+              </label>
+            </div>
+          </div>
+
+          <div class="mt-8 flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-900">Versions</h3>
+            <button class="${MV.btn.secondary} !py-1.5 text-xs" data-open-modal="m-upload"><i data-lucide="upload" class="h-3.5 w-3.5"></i>Upload new version</button>
+          </div>
+          <div class="mt-3 divide-y divide-slate-100 rounded-xl ring-1 ring-inset ring-slate-100">
+            ${demo.versions.length ? demo.versions.map((v) => `
+              <div class="flex flex-wrap items-center gap-4 p-3.5">
+                <div class="w-28">${MV.thumb(demo.theme, { size: 'sm', rounded: 'rounded-lg', duration: demo.duration })}</div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-semibold text-slate-900">Version ${v.v} <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Watermarked</span></p>
+                  <p class="mt-0.5 text-sm text-slate-500">${v.note}</p>
+                  <p class="mt-1 text-xs text-slate-400">Uploaded ${MV.date(v.date)} · MP4 · 1080p · ${v.v === 2 ? '84' : '72'} MB</p>
+                </div>
+                ${MV.badge(v.status)}
+                <a href="client-review.html?demo=${demo.id}" target="_blank" class="${MV.btn.icon}" title="Preview"><i data-lucide="external-link" class="h-4 w-4"></i></a>
+              </div>`).join('') : `
+              <div class="flex items-center gap-3 p-4 text-sm text-slate-500">
+                <span class="grid h-9 w-9 place-items-center rounded-full bg-amber-50 text-amber-600"><i data-lucide="loader" class="h-4 w-4 animate-spin [animation-duration:3s]"></i></span>
+                In production by ${MV.member(demo.assignee).name} · due ${MV.date(demo.due)}
+              </div>`}
+          </div>
+
+          ${demo.versions.some((v) => v.status === 'Changes requested') ? `
+          <h3 class="mt-8 text-sm font-semibold text-slate-900">Client feedback</h3>
+          <div class="mt-3 space-y-3">
+            <div class="flex gap-3">
+              <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-200 text-[10px] font-semibold text-slate-600">${MV.initials(lead.contact)}</span>
+              <div class="flex-1 rounded-xl rounded-tl-sm bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-inset ring-slate-100">
+                <p class="text-xs font-medium text-slate-500">${lead.contact} · on v1 at <span class="font-mono">0:18</span></p>
+                <p class="mt-1">The receptor binding looks great, but can we make the colour palette closer to our brand teal? Also slow down the insulin release sequence a little.</p>
+              </div>
+            </div>
+            <div class="flex gap-3">
+              <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-200 text-[10px] font-semibold text-slate-600">${MV.initials(lead.contact)}</span>
+              <div class="flex-1 rounded-xl rounded-tl-sm bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-inset ring-slate-100">
+                <p class="text-xs font-medium text-slate-500">${lead.contact} · on v2</p>
+                <p class="mt-1">Much better! Sharing with our medical team, will revert by Friday.</p>
+              </div>
+            </div>
+          </div>` : ''}`;
+      }
+
+      /* ---------- Proposal ---------- */
+      function proposalPanel() {
+        if (!proposal) {
+          const locked = stageIdx() < 1;
+          MV.$('#p-proposal').innerHTML = `
+            <div class="flex flex-col items-center px-6 py-12 text-center">
+              <span class="grid h-14 w-14 place-items-center rounded-2xl bg-amber-50 text-amber-600 ring-1 ring-amber-100"><i data-lucide="file-text" class="h-6 w-6"></i></span>
+              <h3 class="mt-4 text-base font-semibold text-slate-900">No proposal yet</h3>
+              <p class="mt-1 max-w-sm text-sm text-slate-500">${locked ? 'Share a demo first. Once the client likes the solution, add the proposal here.' : 'Upload the proposal PDF and record its value. Status updates show up on the dashboard.'}</p>
+              <button class="${MV.btn.primary} mt-5" data-open-modal="m-proposal"><i data-lucide="plus" class="h-4 w-4"></i>Add proposal</button>
+            </div>`;
+          return;
+        }
+        const p = proposal;
+        const gst = Math.round(p.value * 0.18);
+        MV.$('#p-proposal').innerHTML = `
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p class="text-xs font-medium text-slate-500">${p.id} · Version ${p.version}</p>
+              <h3 class="mt-1 text-base font-semibold text-slate-900">${p.title}</h3>
+            </div>
+            ${MV.badge(p.status)}
+          </div>
+          <div class="mt-5 grid gap-3 sm:grid-cols-4">
+            <div class="rounded-xl bg-slate-50 p-3.5"><p class="text-xs text-slate-500">Value (excl. GST)</p><p class="mt-1 text-lg font-bold tabular-nums text-slate-900">${MV.inr(p.value)}</p></div>
+            <div class="rounded-xl bg-slate-50 p-3.5"><p class="text-xs text-slate-500">GST 18%</p><p class="mt-1 text-lg font-bold tabular-nums text-slate-900">${MV.inr(gst)}</p></div>
+            <div class="rounded-xl bg-slate-50 p-3.5"><p class="text-xs text-slate-500">Sent on</p><p class="mt-1 text-lg font-bold text-slate-900">${MV.date(p.sent, false)}</p></div>
+            <div class="rounded-xl bg-slate-50 p-3.5"><p class="text-xs text-slate-500">Valid till</p><p class="mt-1 text-lg font-bold text-slate-900">${MV.date(p.validTill, false)}</p></div>
+          </div>
+          <h4 class="mt-6 text-sm font-semibold text-slate-900">Scope summary</h4>
+          <ul class="mt-2 space-y-2 text-sm text-slate-600">
+            ${['Script writing & medical accuracy review', 'Storyboard & style frames', lead.videoType + ' production', 'Voice-over (2 languages) & background score', '2 rounds of revisions per stage'].map((s) => `<li class="flex items-center gap-2"><i data-lucide="check" class="h-4 w-4 text-brand-600"></i>${s}</li>`).join('')}
+          </ul>
+          <h4 class="mt-6 text-sm font-semibold text-slate-900">Payment terms</h4>
+          <p class="mt-1 text-sm text-slate-600">50% advance on order confirmation · 50% on final delivery</p>
+          <div class="mt-6 flex flex-wrap items-center gap-3 rounded-xl p-3 ring-1 ring-inset ring-slate-100">
+            <span class="grid h-10 w-10 place-items-center rounded-lg bg-rose-50 text-rose-500"><i data-lucide="file-text" class="h-5 w-5"></i></span>
+            <div class="min-w-0 flex-1"><p class="truncate text-sm font-medium text-slate-800">${p.id}_${lead.company.split(' ')[0]}_v${p.version}.pdf</p><p class="text-xs text-slate-500">640 KB · uploaded ${MV.date(p.sent)}</p></div>
+            <button class="${MV.btn.secondary} !py-1.5 text-xs"><i data-lucide="download" class="h-3.5 w-3.5"></i>Download</button>
+          </div>
+          ${['Sent', 'Negotiating'].includes(p.status) ? `
+          <div class="mt-6 flex flex-wrap gap-2 border-t border-slate-100 pt-5">
+            <button class="${MV.btn.primary}" id="accept"><i data-lucide="badge-check" class="h-4 w-4"></i>Mark accepted</button>
+            <button class="${MV.btn.secondary}" data-open-modal="m-proposal"><i data-lucide="file-plus-2" class="h-4 w-4 text-slate-400"></i>Upload revised version</button>
+            <button class="${MV.btn.ghost}" data-toast="Reminder sent to ${lead.contact}"><i data-lucide="bell-ring" class="h-4 w-4"></i>Send reminder</button>
+          </div>` : ''}`;
+        const acc = MV.$('#accept');
+        if (acc) acc.addEventListener('click', () => {
+          p.status = 'Accepted';
+          lead.stage = 'confirmed';
+          renderAll();
+          MV.toast('Proposal accepted — order confirmed 🎉. You can now convert this lead into a project.', 'brand');
+        });
+      }
+
+      /* ---------- Activity ---------- */
+      function activity() {
+        const idx = stageIdx();
+        const ev = [];
+        const d = (s, add) => { const x = new Date(s + 'T00:00:00'); x.setDate(x.getDate() + add); return x.toISOString().slice(0, 10); };
+        ev.push({ icon: 'inbox', tone: 'blue', text: `Inquiry received via <b>${lead.source}</b>`, date: lead.received });
+        ev.push({ icon: 'user-plus', tone: 'slate', text: `Assigned to <b>${owner.name}</b>`, date: lead.received });
+        ev.push({ icon: 'phone', tone: 'slate', text: `Discovery call with ${lead.contact} — brief captured`, date: d(lead.received, 1) });
+        if (demo) {
+          ev.push({ icon: 'clapperboard', tone: 'violet', text: `Demo requested · assigned to <b>${MV.member(demo.assignee).name}</b>`, date: demo.requested });
+          [...demo.versions].reverse().forEach((v) => {
+            ev.push({ icon: 'upload', tone: 'violet', text: `Demo <b>v${v.v}</b> uploaded (watermarked)`, date: v.date });
+            if (v.status !== 'Ready') ev.push({ icon: 'send', tone: 'sky', text: `Review link shared with client`, date: v.date });
+            if (v.status === 'Changes requested') ev.push({ icon: 'message-square', tone: 'orange', text: `Client requested changes on v${v.v}`, date: d(v.date, 1) });
+            if (v.status === 'Approved') ev.push({ icon: 'thumbs-up', tone: 'green', text: `Client liked the demo ✔`, date: d(v.date, 1) });
+            if (v.status === 'Viewed') ev.push({ icon: 'eye', tone: 'blue', text: `Client viewed v${v.v} (${demo.views} views)`, date: d(v.date, 2) });
+          });
+        }
+        if (proposal) ev.push({ icon: 'file-text', tone: 'amber', text: `Proposal <b>${proposal.id}</b> sent · ${MV.inr(proposal.value)}`, date: proposal.sent });
+        if (idx >= 3) ev.push({ icon: 'badge-check', tone: 'green', text: `<b>Order confirmed</b>`, date: proposal ? d(proposal.sent, 3) : lead.received });
+        if (lead.projectId) ev.push({ icon: 'rocket', tone: 'brand', text: `Converted to project <a class="font-semibold text-brand-700 hover:underline" href="project-detail.html?id=${lead.projectId}">${lead.projectId}</a>`, date: MV.project(lead.projectId).start });
+        ev.sort((a, b) => b.date.localeCompare(a.date));
+        MV.$('#p-activity').innerHTML = `
+          <ol class="space-y-5">
+            ${ev.map((e, i) => `
+              <li class="relative flex gap-3">
+                ${i < ev.length - 1 ? '<span class="absolute left-4 top-10 h-[calc(100%-16px)] w-px bg-slate-100"></span>' : ''}
+                ${MV.iconChip(e.icon, e.tone, 'h-8 w-8')}
+                <div class="pt-1 text-sm text-slate-600 [&_b]:font-semibold [&_b]:text-slate-800">${e.text}<p class="mt-0.5 text-xs text-slate-400">${MV.date(e.date)}</p></div>
+              </li>`).join('')}
+          </ol>`;
+      }
+
+      /* ---------- Notes ---------- */
+      function notes() {
+        MV.$('#p-notes').innerHTML = `
+          <form id="note-form" class="rounded-xl ring-1 ring-inset ring-slate-200 focus-within:ring-2 focus-within:ring-brand-500">
+            <textarea id="note-text" rows="3" class="w-full resize-none rounded-t-xl border-0 bg-transparent p-3 text-sm placeholder:text-slate-400 focus:ring-0" placeholder="Add an internal note… use @ to mention a teammate"></textarea>
+            <div class="flex items-center justify-between border-t border-slate-100 px-3 py-2">
+              <div class="flex gap-1 text-slate-400"><button type="button" class="${MV.btn.icon} !h-7 !w-7"><i data-lucide="at-sign" class="h-4 w-4"></i></button><button type="button" class="${MV.btn.icon} !h-7 !w-7"><i data-lucide="paperclip" class="h-4 w-4"></i></button></div>
+              <button class="${MV.btn.primary} !py-1.5 text-xs">Add note</button>
+            </div>
+          </form>
+          <div id="note-list" class="mt-5 space-y-4">
+            ${[
+              [owner.id, '2 days ago', `Client prefers WhatsApp for quick updates. Decision maker is ${lead.contact}; procurement will be looped in at proposal stage.`],
+              [1, '5 days ago', `Budget seems flexible if we can deliver before the conference in January. Prioritise this one.`],
+            ].map(([id, t, n]) => `
+              <div class="flex gap-3">${MV.avatar(id, 'h-8 w-8 text-[10px]')}
+                <div class="flex-1"><p class="text-sm"><b class="font-semibold text-slate-800">${MV.member(id).name}</b> <span class="text-xs text-slate-400">${t}</span></p><p class="mt-1 text-sm text-slate-600">${n}</p></div>
+              </div>`).join('')}
+          </div>`;
+        MV.$('#note-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const v = MV.$('#note-text').value.trim();
+          if (!v) return;
+          MV.$('#note-list').insertAdjacentHTML('afterbegin', `
+            <div class="mv-fade flex gap-3">${MV.avatar(MV.currentUser, 'h-8 w-8 text-[10px]')}
+              <div class="flex-1"><p class="text-sm"><b class="font-semibold text-slate-800">${MV.member(MV.currentUser).name}</b> <span class="text-xs text-slate-400">just now</span></p><p class="mt-1 text-sm text-slate-600">${v.replace(/</g, '&lt;')}</p></div>
+            </div>`);
+          MV.$('#note-text').value = '';
+          MV.toast('Note added');
+        });
+      }
+
+      /* ---------- Side ---------- */
+      function side() {
+        MV.$('#side').innerHTML = `
+          <div class="mv-card p-5">
+            <h3 class="text-sm font-semibold text-slate-900">Contact</h3>
+            <div class="mt-4 flex items-center gap-3">
+              <span class="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br from-brand-100 to-brand-200 text-sm font-semibold text-brand-800">${MV.initials(lead.contact)}</span>
+              <div class="min-w-0"><p class="truncate font-semibold text-slate-900">${lead.contact}</p><p class="truncate text-sm text-slate-500">${lead.designation}</p></div>
+            </div>
+            <dl class="mt-4 space-y-2.5 text-sm">
+              <div class="flex items-center gap-2.5 text-slate-600"><i data-lucide="mail" class="h-4 w-4 text-slate-400"></i><span class="truncate">${lead.email}</span></div>
+              <div class="flex items-center gap-2.5 text-slate-600"><i data-lucide="phone" class="h-4 w-4 text-slate-400"></i>${lead.phone}</div>
+              <div class="flex items-center gap-2.5 text-slate-600"><i data-lucide="map-pin" class="h-4 w-4 text-slate-400"></i>${lead.city}</div>
+            </dl>
+            <div class="mt-4 grid grid-cols-3 gap-2">
+              <a href="mailto:${lead.email}" class="${MV.btn.secondary} !px-2 !py-1.5 text-xs"><i data-lucide="mail" class="h-3.5 w-3.5"></i>Email</a>
+              <button class="${MV.btn.secondary} !px-2 !py-1.5 text-xs" data-toast="Calling ${lead.phone}…" data-toast-tone="blue"><i data-lucide="phone" class="h-3.5 w-3.5"></i>Call</button>
+              <button class="${MV.btn.secondary} !px-2 !py-1.5 text-xs" data-toast="WhatsApp opened" data-toast-tone="blue"><i data-lucide="message-circle" class="h-3.5 w-3.5"></i>Chat</button>
+            </div>
+          </div>
+
+          <div class="mv-card p-5">
+            <h3 class="text-sm font-semibold text-slate-900">Deal details</h3>
+            <dl class="mt-4 space-y-3 text-sm">
+              <div class="flex justify-between gap-3"><dt class="text-slate-500">Estimated value</dt><dd class="font-semibold tabular-nums text-slate-900">${MV.inr(lead.value)}</dd></div>
+              <div class="flex items-center justify-between gap-3"><dt class="text-slate-500">Owner</dt><dd class="flex items-center gap-2 font-medium text-slate-800">${MV.avatar(owner, 'h-6 w-6 text-[9px]')}${owner.name}</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-slate-500">Source</dt><dd class="font-medium text-slate-800">${lead.source}</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-slate-500">Days in pipeline</dt><dd class="font-medium text-slate-800">${-MV.daysFromToday(lead.received)} days</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-slate-500">Next follow-up</dt><dd class="font-medium text-amber-700">26 Nov, 11:00 AM</dd></div>
+            </dl>
+          </div>
+
+          <div class="mv-card p-5">
+            <h3 class="text-sm font-semibold text-slate-900">Checklist</h3>
+            <ul class="mt-4 space-y-2.5 text-sm">
+              ${[
+                ['Brief captured', true],
+                ['Demo requested', !!demo],
+                ['Watermarked demo shared', demo && demo.versions.some((v) => v.status !== 'Ready')],
+                ['Client liked the demo', demo && demo.status === 'Approved'],
+                ['Proposal sent', !!proposal],
+                ['Order confirmed', stageIdx() >= 3],
+                ['Project created', !!lead.projectId],
+              ].map(([t, ok]) => `<li class="flex items-center gap-2.5 ${ok ? 'text-slate-700' : 'text-slate-400'}"><span class="grid h-5 w-5 place-items-center rounded-full ${ok ? 'bg-brand-600 text-white' : 'ring-1 ring-inset ring-slate-300'}">${ok ? '<i data-lucide="check" class="h-3 w-3"></i>' : ''}</span>${t}</li>`).join('')}
+            </ul>
+          </div>`;
+      }
+
+      function renderAll() { head(); tabs(); overview(); demos(); proposalPanel(); activity(); notes(); side(); MV.icons(); }
+
+      /* ---------- Modals ---------- */
+      const creatives = MV.team.filter((t) => ['Editorial', 'Digital'].includes(t.dept));
+      MV.mountModal(MV.modal({
+        id: 'm-demo', title: 'Request demo video', subtitle: `For ${lead.company}`,
+        body: `<form id="f-demo" class="space-y-4">
+          ${MV.field('Demo title', MV.input(`value="${lead.videoType} – Teaser"`))}
+          <div class="grid gap-4 sm:grid-cols-2">
+            ${MV.field('Assign to', MV.select(creatives.map((c) => `${c.name} – ${c.role}`)))}
+            ${MV.field('Due date', MV.input('type="date" value="2026-11-28"'))}
+          </div>
+          ${MV.field('Instructions for creative team', MV.textarea('placeholder="Style, duration, key scenes to show, references…"', 3))}
+          <label class="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" /> Apply Medviber watermark automatically</label>
+        </form>`,
+        footer: `<button class="${MV.btn.secondary}" data-close>Cancel</button><button class="${MV.btn.primary}" id="demo-save"><i data-lucide="send" class="h-4 w-4"></i>Send request</button>`,
+      }));
+      MV.mountModal(MV.modal({
+        id: 'm-upload', title: 'Upload new demo version', subtitle: demo ? demo.title : '',
+        body: `<div class="space-y-4">${MV.uploader()}
+          ${MV.field('What changed?', MV.textarea('placeholder="Summarise changes for the client…"', 2))}
+          <label class="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" /> Apply watermark</label>
+          <label class="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" /> Notify client with review link</label></div>`,
+        footer: `<button class="${MV.btn.secondary}" data-close>Cancel</button><button class="${MV.btn.primary}" data-close data-toast="Version uploaded to S3 and shared with client"><i data-lucide="upload" class="h-4 w-4"></i>Upload</button>`,
+      }));
+      MV.mountModal(MV.modal({
+        id: 'm-proposal', title: proposal ? 'Upload revised proposal' : 'Add proposal', subtitle: lead.company,
+        body: `<div class="space-y-4">
+          ${MV.field('Proposal title', MV.input(`value="${lead.videoType} – ${lead.company}"`))}
+          <div class="grid gap-4 sm:grid-cols-2">
+            ${MV.field('Value (₹, excl. GST)', MV.input(`type="number" value="${lead.value}"`))}
+            ${MV.field('Valid till', MV.input('type="date" value="2026-12-24"'))}
+          </div>
+          ${MV.uploader('Drop proposal PDF here or <span class="text-brand-700 font-medium">browse</span>', 'PDF up to 20 MB')}
+        </div>`,
+        footer: `<button class="${MV.btn.secondary}" data-close>Cancel</button><button class="${MV.btn.primary}" id="prop-save"><i data-lucide="send" class="h-4 w-4"></i>Save &amp; mark sent</button>`,
+      }));
+      MV.mountModal(MV.modal({
+        id: 'm-convert', title: 'Convert to project', subtitle: 'Creates a project and starts the delivery workflow.',
+        body: `<div class="space-y-4">
+          <div class="flex items-center gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 ring-1 ring-inset ring-emerald-600/15"><i data-lucide="party-popper" class="h-5 w-5"></i><span><b>${lead.company}</b> becomes a customer.</span></div>
+          ${MV.field('Project title', MV.input(`value="${lead.videoType} – ${lead.company}"`))}
+          <div class="grid gap-4 sm:grid-cols-2">
+            ${MV.field('Project manager', MV.select(MV.team.filter((t) => t.dept === 'Delivery').map((t) => t.name)))}
+            ${MV.field('Delivery date', MV.input('type="date" value="2027-01-15"'))}
+          </div>
+          ${MV.field('Advance invoice', MV.select(['Record 50% advance invoice', 'Skip for now']))}
+        </div>`,
+        footer: `<button class="${MV.btn.secondary}" data-close>Cancel</button><button class="${MV.btn.primary}" id="convert-go"><i data-lucide="rocket" class="h-4 w-4"></i>Create project</button>`,
+      }));
+
+      MV.$('#demo-save').addEventListener('click', () => {
+        MV.closeModal('m-demo');
+        if (lead.stage === 'inquiry') lead.stage = 'demo';
+        renderAll();
+        MV.toast('Demo request sent to the creative team');
+      });
+      MV.$('#prop-save').addEventListener('click', () => {
+        MV.closeModal('m-proposal');
+        if (stageIdx() < 2) lead.stage = 'proposal';
+        renderAll();
+        MV.toast('Proposal saved and marked as sent');
+      });
+      MV.$('#convert-go').addEventListener('click', () => {
+        MV.closeModal('m-convert');
+        MV.toast('Project created — opening project…', 'brand');
+        setTimeout(() => (location.href = 'project-detail.html?id=PRJ-031'), 900);
+      });
+
+      renderAll();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Settings · Medviber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+  <style>
+    .set-tab { display:flex; align-items:center; gap:.65rem; width:100%; padding:.55rem .75rem; border-radius:.5rem; font-size:.875rem; font-weight:500; color:#475569; white-space:nowrap; }
+    .set-tab:hover { background:#f1f5f9; color:#0f172a; }
+    .set-tab[aria-selected="true"] { background:#fff; color:#0a6962; box-shadow:0 1px 2px rgb(15 23 42/.06),0 0 0 1px rgb(15 23 42/.06); }
+    .set-tab[aria-selected="true"] svg { color:#078478; }
+  </style>
+</head>
+<body data-page="settings">
+  <aside id="sidebar"></aside>
+  <div class="lg:pl-64">
+    <header id="topbar"></header>
+    <main class="mx-auto max-w-[1200px] p-4 sm:p-6 lg:p-8">
+      <div id="header"></div>
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-[220px_1fr]">
+        <nav class="mv-scroll flex gap-1 overflow-x-auto lg:flex-col" id="set-nav"></nav>
+        <div id="panels"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    MV.ready(() => {
+      MV.$('#header').innerHTML = MV.pageHeader({ title: 'Settings', subtitle: 'Workspace configuration for Medviber Project Flow.' });
+
+      const tabs = [
+        ['general', 'General', 'building'],
+        ['workflow', 'Workflow stages', 'git-branch'],
+        ['roles', 'Roles & permissions', 'shield-check'],
+        ['notifications', 'Notifications', 'bell'],
+        ['links', 'Client links & watermark', 'link-2'],
+        ['storage', 'Video storage (S3)', 'hard-drive'],
+      ];
+      MV.$('#set-nav').innerHTML = tabs.map(([id, l, i], n) => `<button class="set-tab" data-tab="${id}" data-group="set" aria-selected="${n === 0}"><i data-lucide="${i}" class="h-4 w-4 text-slate-400"></i>${l}</button>`).join('');
+
+      const card = (title, sub, body, footer = true) => `
+        <section class="mv-card">
+          <div class="border-b border-slate-100 p-5"><h2 class="text-base font-semibold text-slate-900">${title}</h2><p class="mt-0.5 text-sm text-slate-500">${sub}</p></div>
+          <div class="p-5">${body}</div>
+          ${footer ? `<div class="flex justify-end gap-2 rounded-b-2xl border-t border-slate-100 bg-slate-50/60 px-5 py-3"><button class="${MV.btn.secondary}">Cancel</button><button class="${MV.btn.primary}" data-toast="Settings saved">Save changes</button></div>` : ''}
+        </section>`;
+      const toggle = (title, sub, on) => `
+        <div class="flex items-center justify-between gap-4 py-3.5">
+          <div><p class="text-sm font-medium text-slate-800">${title}</p><p class="text-xs text-slate-500">${sub}</p></div>
+          <button type="button" class="mv-switch" aria-checked="${on}"></button>
+        </div>`;
+
+      const stageList = (title, list, tone) => `
+        <div>
+          <p class="mb-3 text-sm font-semibold text-slate-800">${title}</p>
+          <ol class="space-y-2">
+            ${list.map((s, i) => `
+              <li class="flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-inset ring-slate-200">
+                <i data-lucide="grip-vertical" class="h-4 w-4 cursor-grab text-slate-300"></i>
+                <span class="grid h-7 w-7 place-items-center rounded-lg ${tone}"><i data-lucide="${s.icon}" class="h-3.5 w-3.5"></i></span>
+                <span class="flex-1 text-sm font-medium text-slate-800">${i + 1}. ${s.label}</span>
+                ${s.id && s.id.includes('approval') ? '<span class="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700">Client approval</span>' : ''}
+                <button class="${MV.btn.icon} !h-7 !w-7"><i data-lucide="pencil" class="h-3.5 w-3.5"></i></button>
+              </li>`).join('')}
+          </ol>
+          <button class="mt-2 flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-500 hover:text-brand-700" data-toast="Stage added" data-toast-tone="brand"><i data-lucide="plus" class="h-4 w-4"></i>Add stage</button>
+        </div>`;
+
+      const perms = [
+        ['View & manage leads', [1, 1, 0, 0]],
+        ['Request / upload demo videos', [1, 1, 1, 1]],
+        ['Create & send proposals', [1, 1, 0, 0]],
+        ['Convert lead to project', [1, 1, 1, 0]],
+        ['Manage projects & stages', [1, 0, 1, 0]],
+        ['Generate client review links', [1, 1, 1, 0]],
+        ['Record & view invoices', [1, 0, 1, 0]],
+        ['Manage team & settings', [1, 0, 0, 0]],
+      ];
+      const check = (on) => on ? '<span class="mx-auto grid h-5 w-5 place-items-center rounded-md bg-brand-600 text-white"><i data-lucide="check" class="h-3.5 w-3.5"></i></span>' : '<span class="mx-auto block h-5 w-5 rounded-md ring-1 ring-inset ring-slate-300"></span>';
+
+      MV.$('#panels').innerHTML = `
+        <div data-panel="general" data-group="set" class="space-y-6">
+          ${card('Company profile', 'Shown on client review pages and emails.', `
+            <div class="flex items-center gap-4">
+              <span class="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-700 text-white shadow-sm"><i data-lucide="play" class="h-7 w-7 translate-x-0.5 fill-white"></i></span>
+              <div><button class="${MV.btn.secondary} !py-1.5 text-xs"><i data-lucide="upload" class="h-3.5 w-3.5"></i>Upload logo</button><p class="mt-1 text-xs text-slate-500">SVG or PNG, at least 256×256</p></div>
+            </div>
+            <div class="mt-5 grid gap-4 sm:grid-cols-2">
+              ${MV.field('Company name', MV.input('value="Medviber"'))}
+              ${MV.field('Website', MV.input('value="medviber.com"'))}
+              ${MV.field('Support email', MV.input('value="hello@medviber.com"'))}
+              ${MV.field('Phone', MV.input('value="+91 98200 11021"'))}
+              ${MV.field('Currency', MV.select(['INR – Indian Rupee (₹)']))}
+              ${MV.field('Time zone', MV.select(['Asia/Kolkata (IST, UTC+5:30)']))}
+              ${MV.field('Financial year starts', MV.select(['April']))}
+              ${MV.field('Date format', MV.select(['24 Nov 2026', '24/11/2026']))}
+            </div>`)}
+        </div>
+
+        <div data-panel="workflow" data-group="set" class="hidden space-y-6">
+          ${card('Workflow stages', 'The steps every lead and project moves through. Drag to reorder.', `
+            <div class="grid gap-6 md:grid-cols-2">
+              ${stageList('Sales pipeline (lead → customer)', MV.salesStages, 'bg-blue-50 text-blue-600')}
+              ${stageList('Delivery (project → invoice)', MV.projectStages, 'bg-brand-50 text-brand-700')}
+            </div>
+            <div class="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
+              <p class="font-medium text-slate-800">Automation</p>
+              ${toggle('Create project when order is confirmed', 'Lead → project conversion prompt appears automatically', true)}
+              ${toggle('Move stage when client approves via link', 'Approval on review page completes the approval stage', true)}
+              ${toggle('Revision limit per stage', 'Not enforced right now — can be enabled later', false)}
+            </div>`)}
+        </div>
+
+        <div data-panel="roles" data-group="set" class="hidden space-y-6">
+          ${card('Roles & permissions', 'What each role can see and do.', `
+            <div class="mv-scroll -mx-5 overflow-x-auto">
+              <table class="mv-table w-full min-w-[620px]">
+                <thead><tr><th class="!pl-5">Permission</th><th class="text-center">Admin</th><th class="text-center">Sales</th><th class="text-center">Project Manager</th><th class="text-center">Creative</th></tr></thead>
+                <tbody>${perms.map(([l, r]) => `<tr><td class="!pl-5 text-slate-700">${l}</td>${r.map((x) => `<td class="text-center">${check(x)}</td>`).join('')}</tr>`).join('')}</tbody>
+                <tfoot><tr><td class="!pl-5 text-xs text-slate-500">Members</td>${['Admin', 'Sales', 'Project Manager', 'Creative'].map((a) => `<td class="text-center"><div class="flex justify-center">${MV.avatarStack(MV.team.filter((m) => m.access === a).map((m) => m.id), 'h-6 w-6 text-[9px]', 3)}</div></td>`).join('')}</tr></tfoot>
+              </table>
+            </div>`)}
+        </div>
+
+        <div data-panel="notifications" data-group="set" class="hidden space-y-6">
+          ${card('Notifications', 'Choose what the team gets notified about (in-app + email).', `
+            <div class="divide-y divide-slate-100">
+              ${toggle('New inquiry received', 'Notify sales team and lead owner', true)}
+              ${toggle('Demo video assigned to me', 'Creative team members', true)}
+              ${toggle('Client viewed a demo / review link', 'Notify the lead owner or PM', true)}
+              ${toggle('Client commented or requested changes', 'Notify PM and assigned team', true)}
+              ${toggle('Client approved', 'Notify PM and admin', true)}
+              ${toggle('Due date approaching (2 days)', 'Demos and project stages', true)}
+              ${toggle('Invoice overdue', 'Notify admin every 3 days', true)}
+              ${toggle('Daily summary email', 'Sent at 9:00 AM IST', false)}
+              ${toggle('WhatsApp alerts', 'Requires WhatsApp Business API (phase 2)', false)}
+            </div>`)}
+        </div>
+
+        <div data-panel="links" data-group="set" class="hidden space-y-6">
+          ${card('Client review links', 'Defaults for links shared with clients (no login needed).', `
+            <div class="grid gap-4 sm:grid-cols-2">
+              ${MV.field('Default link expiry', MV.select(['14 days', '7 days', '30 days', 'Never']))}
+              ${MV.field('Link domain', MV.input('value="review.medviber.com"'))}
+            </div>
+            <div class="mt-4 divide-y divide-slate-100">
+              ${toggle('Require client name before commenting', 'Helps identify who approved', true)}
+              ${toggle('Allow downloads by default', 'Can be changed per link', false)}
+              ${toggle('Email client when a new version is uploaded', 'Uses the same link', true)}
+            </div>`)}
+          ${card('Watermark', 'Applied to all demo videos and drafts shared before final delivery.', `
+            <div class="grid gap-6 md:grid-cols-2">
+              <div class="space-y-4">
+                ${MV.field('Watermark text', MV.input('value="MEDVIBER • PREVIEW"'))}
+                ${MV.field('Style', MV.select(['Tiled diagonal', 'Corner logo', 'Centre logo']))}
+                ${MV.field('Opacity', '<input type="range" min="10" max="80" value="35" class="w-full accent-brand-600" />')}
+              </div>
+              <div>${MV.thumb(5, { label: 'Preview', play: false })}</div>
+            </div>`)}
+        </div>
+
+        <div data-panel="storage" data-group="set" class="hidden space-y-6">
+          ${card('Amazon S3 storage', 'Where demo videos, drafts and final files are stored.', `
+            <div class="flex flex-wrap items-center gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 ring-1 ring-inset ring-emerald-600/15"><i data-lucide="circle-check" class="h-4 w-4"></i>Connected · bucket <b class="font-mono font-medium">medviber-media-prod</b> · ap-south-1 (Mumbai)</div>
+            <div class="mt-5 grid gap-4 sm:grid-cols-2">
+              ${MV.field('Bucket name', MV.input('value="medviber-media-prod"'))}
+              ${MV.field('Region', MV.select(['ap-south-1 (Mumbai)']))}
+              ${MV.field('Access key ID', MV.input('value="AKIA••••••••••••Q7XZ"'))}
+              ${MV.field('Secret access key', MV.input('type="password" value="secretsecretsecret"'))}
+            </div>
+            <h3 class="mt-6 text-sm font-semibold text-slate-900">Usage</h3>
+            <div class="mt-3 h-3 overflow-hidden rounded-full bg-slate-100">
+              <div class="flex h-full gap-0.5">
+                <div class="bg-brand-600" style="width:22%" data-tip="Project videos · 220 GB"></div>
+                <div class="bg-brand-400" style="width:12%" data-tip="Demo videos · 120 GB"></div>
+                <div class="bg-slate-400" style="width:7%" data-tip="Documents & audio · 72 GB"></div>
+              </div>
+            </div>
+            <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600">
+              <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-sm bg-brand-600"></span>Project videos · 220 GB</span>
+              <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-sm bg-brand-400"></span>Demo videos · 120 GB</span>
+              <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-sm bg-slate-400"></span>Documents & audio · 72 GB</span>
+              <span class="ml-auto font-medium text-slate-800">412 GB of 1 TB</span>
+            </div>
+            <div class="mt-5 divide-y divide-slate-100">
+              ${toggle('Move demo videos older than 90 days to Glacier', 'Saves storage cost for lost leads', true)}
+              ${toggle('Auto-delete review-link drafts after delivery', 'Keeps final masters only', false)}
+            </div>`)}
+        </div>`;
+      MV.icons();
+    });
+  </script>
+</body>
+</html>

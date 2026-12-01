@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Invoices · Medviber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+</head>
+<body data-page="invoices">
+  <aside id="sidebar"></aside>
+  <div class="lg:pl-64">
+    <header id="topbar"></header>
+    <main class="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8">
+      <div id="header"></div>
+
+      <!-- Ready to invoice -->
+      <div id="ready" class="mb-6"></div>
+
+      <section id="stats" class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4"></section>
+
+      <div class="mv-card overflow-hidden">
+        <div class="flex flex-col gap-3 border-b border-slate-100 p-4 md:flex-row md:items-center md:justify-between">
+          <div class="flex gap-2 overflow-x-auto" data-pills id="pills"></div>
+          <div class="relative md:w-72">
+            <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+            <input id="q" placeholder="Search invoice # or client…" class="mv-input !pl-9" />
+          </div>
+        </div>
+        <div class="mv-scroll overflow-x-auto">
+          <table class="mv-table w-full min-w-[960px]">
+            <thead><tr><th>Invoice</th><th>Client · Project</th><th>Type</th><th class="text-right">Amount</th><th>Raised</th><th>Due</th><th>Status</th><th class="w-10"></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="flex items-center gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-500">
+          <i data-lucide="info" class="h-3.5 w-3.5"></i>Invoices are created in your accounting software (Tally / Zoho). Record them here to track payment status against each project.
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    MV.ready(() => {
+      MV.$('#header').innerHTML = MV.pageHeader({
+        title: 'Invoices',
+        subtitle: 'Record of invoices raised per project and their payment status.',
+        actions: `<button class="${MV.btn.secondary}" data-toast="Exported to Excel"><i data-lucide="file-spreadsheet" class="h-4 w-4 text-slate-400"></i>Export</button>
+                  <button class="${MV.btn.primary}" data-open-modal="m-inv"><i data-lucide="plus" class="h-4 w-4"></i>Record invoice</button>`,
+      });
+
+      const ready = MV.projects.filter((p) => p.stage === 5);
+      MV.$('#ready').innerHTML = ready.map((p) => `
+        <div class="flex flex-col gap-3 rounded-2xl bg-gradient-to-r from-brand-600 to-brand-700 p-4 text-white shadow-sm sm:flex-row sm:items-center">
+          <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15"><i data-lucide="package-check" class="h-5 w-5"></i></span>
+          <div class="flex-1"><p class="text-sm font-semibold">${p.client} — project delivered, final invoice not recorded</p><p class="text-xs text-brand-100">${p.id} · ${p.title} · balance ${MV.inr(p.value / 2)}</p></div>
+          <button class="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-3.5 py-2 text-sm font-semibold text-brand-800 hover:bg-brand-50" data-open-modal="m-inv"><i data-lucide="receipt-indian-rupee" class="h-4 w-4"></i>Record final invoice</button>
+        </div>`).join('');
+
+      function stats() {
+        const I = MV.invoices;
+        const sum = (f) => I.filter(f).reduce((a, x) => a + x.amount, 0);
+        const s = [
+          ['Total invoiced (FY 26-27)', sum(() => true), `${I.length} invoices`, 'receipt-indian-rupee', 'brand'],
+          ['Received', sum((x) => x.status === 'Paid'), `${I.filter((x) => x.status === 'Paid').length} paid`, 'wallet', 'green'],
+          ['Pending', sum((x) => x.status === 'Pending'), 'within due date', 'hourglass', 'amber'],
+          ['Overdue', sum((x) => x.status === 'Overdue'), 'needs follow-up', 'triangle-alert', 'red'],
+        ];
+        MV.$('#stats').innerHTML = s.map(([l, v, sub, i, t]) => `
+          <div class="mv-card p-4">
+            <div class="flex items-center gap-2 text-sm text-slate-500">${MV.iconChip(i, t, 'h-7 w-7')}${l}</div>
+            <p class="mt-3 text-2xl font-bold tracking-tight tabular-nums text-slate-900">${MV.inr(v)}</p>
+            <p class="text-xs text-slate-500">${sub}</p>
+          </div>`).join('');
+      }
+
+      const state = { f: 'All', q: '' };
+      function pills() {
+        MV.$('#pills').innerHTML = ['All', 'Paid', 'Pending', 'Overdue'].map((f) => `<button class="mv-pill shrink-0" data-f="${f}" aria-selected="${f === state.f}">${f}<span class="mv-pill-count">${f === 'All' ? MV.invoices.length : MV.invoices.filter((x) => x.status === f).length}</span></button>`).join('');
+      }
+      function rows() {
+        const q = state.q.toLowerCase();
+        MV.$('#rows').innerHTML = MV.invoices.filter((x) => (state.f === 'All' || x.status === state.f) && (!q || (x.id + x.client).toLowerCase().includes(q))).map((x) => {
+          const p = MV.project(x.projectId);
+          return `
+            <tr>
+              <td><div class="flex items-center gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-slate-100 text-slate-500"><i data-lucide="receipt" class="h-4 w-4"></i></span><span class="font-medium text-slate-900">${x.id}</span></div></td>
+              <td><p class="text-slate-800">${x.client}</p><a href="project-detail.html?id=${x.projectId}" class="text-xs text-slate-500 hover:text-brand-700">${x.projectId} · ${p ? p.title.slice(0, 34) + (p.title.length > 34 ? '…' : '') : ''}</a></td>
+              <td><span class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">${x.kind}</span></td>
+              <td class="text-right font-semibold tabular-nums text-slate-900">${MV.inr(x.amount)}</td>
+              <td class="text-slate-500">${MV.date(x.raised)}</td>
+              <td>${x.status === 'Paid' ? `<span class="text-xs text-slate-400">Paid ${MV.date(x.paidOn, false)}</span>` : MV.dueLabel(x.due)}</td>
+              <td>${MV.badge(x.status)}</td>
+              <td>
+                <div class="relative" data-dropdown>
+                  <button class="${MV.btn.icon}" data-dropdown-btn><i data-lucide="ellipsis-vertical" class="h-4 w-4"></i></button>
+                  <div data-dropdown-menu class="mv-menu hidden absolute right-0 z-30 mt-1 w-48 rounded-xl bg-white p-1.5 shadow-pop ring-1 ring-slate-900/5">
+                    ${x.status !== 'Paid' ? `<button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-50" data-paid="${x.id}"><i data-lucide="circle-check" class="h-4 w-4 text-emerald-500"></i>Mark as paid</button>
+                    <button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-50" data-toast="Payment reminder sent to ${x.client}"><i data-lucide="bell-ring" class="h-4 w-4 text-amber-500"></i>Send reminder</button>` : ''}
+                    <button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-50" data-toast="Opening ${x.id}.pdf" data-toast-tone="blue"><i data-lucide="file-text" class="h-4 w-4 text-slate-400"></i>View PDF</button>
+                  </div>
+                </div>
+              </td>
+            </tr>`;
+        }).join('') || '<tr><td colspan="8" class="py-12 text-center text-slate-500">No invoices.</td></tr>';
+      }
+      function render() { stats(); pills(); rows(); MV.icons(); }
+
+      MV.$('#pills').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { state.f = b.dataset.f; render(); } });
+      MV.$('#q').addEventListener('input', (e) => { state.q = e.target.value; rows(); MV.icons(); });
+      MV.$('#rows').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-paid]');
+        if (!b) return;
+        const x = MV.invoices.find((i) => i.id === b.dataset.paid);
+        x.status = 'Paid'; x.paidOn = '2026-11-24';
+        render();
+        MV.toast(`<b>${x.id}</b> marked as paid · ${MV.inr(x.amount)}`);
+      });
+
+      MV.mountModal(MV.modal({
+        id: 'm-inv', title: 'Record invoice', subtitle: 'Log an invoice raised in your accounting software.',
+        body: `<form id="f-inv" class="grid gap-4 sm:grid-cols-2">
+          <div class="sm:col-span-2">${MV.field('Project', MV.select(MV.projects.map((p) => `${p.id} · ${p.client}`), 'name="project"'))}</div>
+          ${MV.field('Invoice number', MV.input('name="no" value="INV-2026-062"'))}
+          ${MV.field('Type', MV.select(['Final (50%)', 'Advance (50%)', 'Full payment', 'Milestone'], 'name="kind"'))}
+          ${MV.field('Amount (₹, incl. GST)', MV.input('name="amount" type="number" value="95000"'))}
+          ${MV.field('Status', MV.select(['Pending', 'Paid'], 'name="status"'))}
+          ${MV.field('Invoice date', MV.input('type="date" name="raised" value="2026-11-24"'))}
+          ${MV.field('Due date', MV.input('type="date" name="due" value="2026-12-24"'))}
+          <div class="sm:col-span-2">${MV.uploader('Attach invoice PDF (optional) or <span class="text-brand-700 font-medium">browse</span>', 'PDF up to 10 MB')}</div>
+        </form>`,
+        footer: `<button class="${MV.btn.secondary}" data-close>Cancel</button><button class="${MV.btn.primary}" type="submit" form="f-inv"><i data-lucide="check" class="h-4 w-4"></i>Save invoice</button>`,
+      }));
+      MV.$('#f-inv').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const f = Object.fromEntries(new FormData(e.target));
+        const pid = f.project.split(' · ')[0];
+        const p = MV.project(pid);
+        MV.invoices.unshift({ id: f.no, projectId: pid, client: p.client, kind: f.kind, amount: +f.amount, raised: f.raised, due: f.due, status: f.status, paidOn: f.status === 'Paid' ? f.raised : undefined });
+        if (p.stage === 5) { p.stage = 6; MV.$('#ready').innerHTML = ''; }
+        MV.closeModal('m-inv');
+        state.f = 'All';
+        render();
+        MV.toast(`Invoice <b>${f.no}</b> recorded for ${p.client}`);
+      });
+
+      render();
+      if (MV.param('new')) MV.openModal('m-inv');
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign in · Medviber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+</head>
+<body data-page="login" class="bg-white">
+  <main class="grid min-h-screen lg:grid-cols-2">
+    <!-- Form side -->
+    <section class="flex flex-col px-6 py-8 sm:px-12 lg:px-20">
+      <div id="logo"></div>
+
+      <div class="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">
+        <span class="inline-flex w-fit items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 ring-1 ring-inset ring-brand-600/20">
+          <i data-lucide="sparkles" class="h-3.5 w-3.5"></i> Team workspace
+        </span>
+        <h1 class="mt-4 text-3xl font-bold tracking-tight text-slate-900">Welcome back</h1>
+        <p class="mt-2 text-sm text-slate-500">Sign in to manage inquiries, demo videos, proposals and projects – all in one place.</p>
+
+        <form id="login-form" class="mt-8 space-y-5">
+          <label class="block">
+            <span class="mb-1.5 block text-sm font-medium text-slate-700">Work email</span>
+            <div class="relative">
+              <i data-lucide="mail" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+              <input type="email" value="rahul@medviber.com" class="mv-input !pl-9" required />
+            </div>
+          </label>
+          <label class="block">
+            <span class="mb-1.5 flex items-center justify-between text-sm font-medium text-slate-700">Password <a href="#" class="text-xs font-medium text-brand-700 hover:underline">Forgot password?</a></span>
+            <div class="relative">
+              <i data-lucide="lock" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+              <input id="pwd" type="password" value="medviber2026" class="mv-input !pl-9 !pr-10" required />
+              <button type="button" id="toggle-pwd" class="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600"><i data-lucide="eye" class="h-4 w-4"></i></button>
+            </div>
+          </label>
+          <label class="flex items-center gap-2 text-sm text-slate-600">
+            <input type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" /> Keep me signed in for 30 days
+          </label>
+          <button type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-brand-700/20 transition hover:bg-brand-700">
+            Sign in <i data-lucide="arrow-right" class="h-4 w-4"></i>
+          </button>
+        </form>
+
+        <div class="my-6 flex items-center gap-3 text-xs text-slate-400"><span class="h-px flex-1 bg-slate-200"></span>or<span class="h-px flex-1 bg-slate-200"></span></div>
+        <button class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50" onclick="location.href='dashboard.html'">
+          <svg class="h-4 w-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.5-.2-2.3H12v4.3h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.2a6.6 6.6 0 0 1 0-4.3V7.1H2.1a11 11 0 0 0 0 9.9l3.7-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.6l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>
+          Continue with Google Workspace
+        </button>
+        <p class="mt-8 text-center text-xs text-slate-400">Access is limited to Medviber team members. Clients review work through secure shared links.</p>
+      </div>
+
+      <p class="text-xs text-slate-400">© 2026 Medviber · Medical video production</p>
+    </section>
+
+    <!-- Brand side -->
+    <section class="relative hidden overflow-hidden bg-slate-950 lg:block">
+      <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_#0ea39355,_transparent_55%),radial-gradient(ellipse_at_bottom_left,_#6366f133,_transparent_50%)]"></div>
+      <div class="absolute inset-0 opacity-[0.07]" style="background-image:linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px);background-size:44px 44px"></div>
+
+      <div class="relative flex h-full flex-col justify-center px-14 xl:px-20">
+        <p class="text-sm font-semibold uppercase tracking-widest text-brand-300">From inquiry to invoice</p>
+        <h2 class="mt-3 max-w-md text-4xl font-bold leading-tight tracking-tight text-white">Every medical video project, tracked end-to-end.</h2>
+
+        <!-- Mini pipeline preview -->
+        <div class="mt-10 max-w-lg space-y-3">
+          <div class="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10 backdrop-blur">
+            <div class="flex items-center gap-3">
+              <div class="w-32 shrink-0" id="login-thumb"></div>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-semibold text-white">GLP-1 MoA – Teaser v2</p>
+                <p class="text-xs text-slate-400">Zenova Pharma · watermarked demo</p>
+                <div class="mt-2 flex items-center gap-2">
+                  <span class="inline-flex items-center gap-1 rounded-full bg-sky-400/15 px-2 py-0.5 text-[11px] font-medium text-sky-300"><i data-lucide="eye" class="h-3 w-3"></i> Viewed 3×</span>
+                  <span class="text-[11px] text-slate-500">25 min ago</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-4 gap-2">
+            <div class="rounded-xl bg-white/[0.06] p-3 ring-1 ring-white/10"><p class="text-[11px] text-slate-400">Inquiry</p><p class="mt-1 text-lg font-bold text-white">5</p></div>
+            <div class="rounded-xl bg-white/[0.06] p-3 ring-1 ring-white/10"><p class="text-[11px] text-slate-400">Demo</p><p class="mt-1 text-lg font-bold text-white">4</p></div>
+            <div class="rounded-xl bg-white/[0.06] p-3 ring-1 ring-white/10"><p class="text-[11px] text-slate-400">Proposal</p><p class="mt-1 text-lg font-bold text-white">3</p></div>
+            <div class="rounded-xl bg-brand-500/20 p-3 ring-1 ring-brand-400/30"><p class="text-[11px] text-brand-200">Won</p><p class="mt-1 text-lg font-bold text-white">3</p></div>
+          </div>
+          <div class="flex items-center gap-3 rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10">
+            <span class="grid h-9 w-9 place-items-center rounded-full bg-emerald-400/15 text-emerald-300"><i data-lucide="badge-check" class="h-5 w-5"></i></span>
+            <p class="text-sm text-slate-300"><span class="font-semibold text-white">Dr. Prakash Rao</span> approved the editorial script for <span class="text-white">Robotic Surgery Film</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    MV.ready(() => {
+      document.getElementById('logo').innerHTML = MV.logo();
+      document.getElementById('login-thumb').innerHTML = MV.thumb(1, { size: 'sm', rounded: 'rounded-lg' });
+      document.getElementById('login-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const b = e.target.querySelector('button[type=submit]');
+        b.innerHTML = '<svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/><path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="3"/></svg> Signing in…';
+        setTimeout(() => (location.href = 'dashboard.html'), 600);
+      });
+      document.getElementById('toggle-pwd').addEventListener('click', () => {
+        const p = document.getElementById('pwd');
+        p.type = p.type === 'password' ? 'text' : 'password';
+      });
+    });
+  </script>
+</body>
+</html>

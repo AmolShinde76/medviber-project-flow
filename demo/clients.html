@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Clients · Medviber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+</head>
+<body data-page="clients">
+  <aside id="sidebar"></aside>
+  <div class="lg:pl-64">
+    <header id="topbar"></header>
+    <main class="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8">
+      <div id="header"></div>
+      <section id="stats" class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4"></section>
+
+      <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div class="flex gap-2 overflow-x-auto" data-pills id="pills"></div>
+        <div class="relative md:w-72">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+          <input id="q" placeholder="Search clients…" class="mv-input !pl-9" />
+        </div>
+      </div>
+      <div id="grid" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"></div>
+    </main>
+  </div>
+
+  <!-- Client drawer -->
+  <div id="drawer" class="mv-drawer fixed inset-0 z-[60] hidden">
+    <div class="absolute inset-0 bg-slate-900/30" data-drawer-close></div>
+    <div class="mv-drawer-panel mv-scroll absolute inset-y-0 right-0 w-full max-w-md overflow-y-auto bg-white shadow-pop" id="drawer-body"></div>
+  </div>
+
+  <script>
+    MV.ready(() => {
+      MV.$('#header').innerHTML = MV.pageHeader({
+        title: 'Clients',
+        subtitle: 'Leads that became customers — with their projects and lifetime value.',
+        actions: `<button class="${MV.btn.secondary}" data-toast="Client list exported"><i data-lucide="download" class="h-4 w-4 text-slate-400"></i>Export</button>`,
+      });
+
+      const C = MV.clients;
+      const total = C.reduce((a, c) => a + c.ltv, 0);
+      MV.$('#stats').innerHTML = [
+        ['Total clients', C.length, `${C.filter((c) => c.status === 'Active').length} active`, 'building-2', 'brand'],
+        ['Lifetime revenue', MV.inrShort(total), 'all projects', 'indian-rupee', 'green'],
+        ['Repeat clients', C.filter((c) => c.projects > 1).length, `${Math.round((C.filter((c) => c.projects > 1).length / C.length) * 100)}% come back`, 'repeat', 'violet'],
+        ['New this quarter', C.filter((c) => c.since >= '2026-10-01').length, 'converted from leads', 'sparkles', 'amber'],
+      ].map(([l, v, s, i, t]) => `
+        <div class="mv-card p-4"><div class="flex items-center gap-2 text-sm text-slate-500">${MV.iconChip(i, t, 'h-7 w-7')}${l}</div>
+        <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900">${v}</p><p class="text-xs text-slate-500">${s}</p></div>`).join('');
+
+      const types = ['All', ...new Set(C.map((c) => c.type))];
+      const state = { f: 'All', q: '' };
+      MV.$('#pills').innerHTML = types.map((t) => `<button class="mv-pill shrink-0" data-f="${t}" aria-selected="${t === 'All'}">${t}</button>`).join('');
+
+      function render() {
+        const q = state.q.toLowerCase();
+        const list = C.filter((c) => (state.f === 'All' || c.type === state.f) && (!q || (c.name + c.contact + c.city).toLowerCase().includes(q)));
+        MV.$('#grid').innerHTML = list.map((c, i) => {
+          const active = MV.projects.filter((p) => p.client === c.name && p.stage < 5).length;
+          return `
+            <button class="mv-card mv-fade group p-5 text-left transition hover:-translate-y-0.5 hover:shadow-pop" data-client="${c.name}" style="animation-delay:${i * 30}ms">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex min-w-0 items-center gap-3">
+                  ${MV.orgLogo(c.name, c.color, 'h-12 w-12 text-sm')}
+                  <div class="min-w-0"><p class="truncate font-semibold text-slate-900 group-hover:text-brand-700">${c.name}</p><p class="text-xs text-slate-500">${c.type} · ${c.city}</p></div>
+                </div>
+                ${MV.badge(c.status)}
+              </div>
+              <div class="mt-4 flex items-center gap-2 text-sm text-slate-600"><i data-lucide="user" class="h-4 w-4 text-slate-400"></i>${c.contact}</div>
+              <div class="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center">
+                <div><p class="text-base font-bold text-slate-900">${c.projects}</p><p class="text-[11px] text-slate-500">Projects</p></div>
+                <div><p class="text-base font-bold text-slate-900">${active}</p><p class="text-[11px] text-slate-500">Active</p></div>
+                <div><p class="text-base font-bold text-slate-900">${MV.inrShort(c.ltv)}</p><p class="text-[11px] text-slate-500">Lifetime</p></div>
+              </div>
+              <p class="mt-3 text-xs text-slate-400">Customer since ${MV.date(c.since)}</p>
+            </button>`;
+        }).join('');
+        MV.icons();
+      }
+
+      function openDrawer(name) {
+        const c = C.find((x) => x.name === name);
+        const prj = MV.projects.filter((p) => p.client === c.name);
+        const inv = MV.invoices.filter((x) => x.client === c.name);
+        const history = [...prj.map((p) => ({ t: p.title, s: MV.projectStages[p.stage].short, id: p.id, v: p.value })),
+          ...Array.from({ length: Math.max(0, c.projects - prj.length) }, (_, i) => ({ t: ['Product launch video', 'Doctor detailing MoA', 'Awareness reels', 'Conference film'][i % 4], s: 'Completed', id: 'PRJ-0' + (10 + i), v: Math.round(c.ltv / c.projects) }))];
+        MV.$('#drawer-body').innerHTML = `
+          <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/90 px-5 py-4 backdrop-blur">
+            <p class="text-sm font-semibold text-slate-900">Client profile</p>
+            <button class="${MV.btn.icon}" data-drawer-close><i data-lucide="x" class="h-4 w-4"></i></button>
+          </div>
+          <div class="p-5">
+            <div class="flex items-center gap-4">${MV.orgLogo(c.name, c.color, 'h-14 w-14 text-lg')}
+              <div><h2 class="text-lg font-bold text-slate-900">${c.name}</h2><p class="text-sm text-slate-500">${c.type} · ${c.city}</p></div></div>
+            <div class="mt-5 space-y-2.5 rounded-xl p-4 text-sm ring-1 ring-inset ring-slate-100">
+              <p class="flex items-center gap-2.5 text-slate-700"><i data-lucide="user" class="h-4 w-4 text-slate-400"></i>${c.contact}</p>
+              <p class="flex items-center gap-2.5 text-slate-700"><i data-lucide="mail" class="h-4 w-4 text-slate-400"></i>${c.email}</p>
+              <p class="flex items-center gap-2.5 text-slate-700"><i data-lucide="calendar" class="h-4 w-4 text-slate-400"></i>Customer since ${MV.date(c.since)}</p>
+            </div>
+            <div class="mt-5 grid grid-cols-2 gap-3">
+              <div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">Lifetime value</p><p class="mt-1 text-lg font-bold text-slate-900">${MV.inr(c.ltv)}</p></div>
+              <div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">Outstanding</p><p class="mt-1 text-lg font-bold ${inv.some((x) => x.status !== 'Paid') ? 'text-amber-700' : 'text-slate-900'}">${MV.inr(inv.filter((x) => x.status !== 'Paid').reduce((a, x) => a + x.amount, 0))}</p></div>
+            </div>
+            <h3 class="mt-6 text-sm font-semibold text-slate-900">Projects</h3>
+            <ul class="mt-2 divide-y divide-slate-100">
+              ${history.map((h) => `
+                <li><a href="${MV.project(h.id) ? 'project-detail.html?id=' + h.id : '#'}" class="flex items-center justify-between gap-3 py-3 hover:text-brand-700">
+                  <div class="min-w-0"><p class="truncate text-sm font-medium text-slate-800">${h.t}</p><p class="text-xs text-slate-500">${h.id} · ${MV.inr(h.v)}</p></div>
+                  ${MV.badge(h.s, h.s === 'Completed' || h.s === 'Invoiced' || h.s === 'Delivered' ? 'slate' : 'brand')}
+                </a></li>`).join('')}
+            </ul>
+            <h3 class="mt-6 text-sm font-semibold text-slate-900">Invoices</h3>
+            <ul class="mt-2 divide-y divide-slate-100">
+              ${inv.map((x) => `<li class="flex items-center justify-between py-3"><div><p class="text-sm font-medium text-slate-800">${x.id}</p><p class="text-xs text-slate-500">${x.kind} · ${MV.date(x.raised)}</p></div><div class="text-right"><p class="text-sm font-semibold tabular-nums">${MV.inr(x.amount)}</p>${MV.badge(x.status)}</div></li>`).join('') || '<li class="py-3 text-sm text-slate-500">No invoices in this period.</li>'}
+            </ul>
+            <div class="mt-6 grid grid-cols-2 gap-2">
+              <a href="leads.html?new=1" class="${MV.btn.secondary}"><i data-lucide="plus" class="h-4 w-4"></i>New inquiry</a>
+              <a href="mailto:${c.email}" class="${MV.btn.primary}"><i data-lucide="mail" class="h-4 w-4"></i>Email client</a>
+            </div>
+          </div>`;
+        const d = MV.$('#drawer');
+        d.classList.remove('hidden');
+        requestAnimationFrame(() => d.classList.add('is-open'));
+        MV.icons();
+      }
+      function closeDrawer() { const d = MV.$('#drawer'); d.classList.remove('is-open'); setTimeout(() => d.classList.add('hidden'), 220); }
+
+      MV.$('#pills').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { state.f = b.dataset.f; render(); } });
+      MV.$('#q').addEventListener('input', (e) => { state.q = e.target.value; render(); });
+      MV.$('#grid').addEventListener('click', (e) => { const b = e.target.closest('[data-client]'); if (b) openDrawer(b.dataset.client); });
+      document.addEventListener('click', (e) => { if (e.target.closest('[data-drawer-close]')) closeDrawer(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+
+      render();
+    });
+  </script>
+</body>
+</html>

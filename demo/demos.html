@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Demo Videos · Medviber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+</head>
+<body data-page="demos">
+  <aside id="sidebar"></aside>
+  <div class="lg:pl-64">
+    <header id="topbar"></header>
+    <main class="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8">
+      <div id="header"></div>
+
+      <!-- Flow explainer -->
+      <div class="mv-card mb-6 overflow-hidden">
+        <div class="flex flex-col gap-4 p-5 lg:flex-row lg:items-center">
+          <div class="flex items-center gap-3 lg:w-64">
+            <span class="grid h-10 w-10 place-items-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100"><i data-lucide="droplets" class="h-5 w-5"></i></span>
+            <div><p class="text-sm font-semibold text-slate-900">Watermarked demo flow</p><p class="text-xs text-slate-500">Before any project is confirmed</p></div>
+          </div>
+          <ol id="flow" class="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"></ol>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div class="mv-scroll -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" data-pills id="pills"></div>
+        <div class="relative md:w-72">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+          <input id="q" placeholder="Search demos or clients…" class="mv-input !pl-9" />
+        </div>
+      </div>
+
+      <div id="grid" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"></div>
+    </main>
+  </div>
+
+  <script>
+    MV.ready(() => {
+      MV.$('#header').innerHTML = MV.pageHeader({
+        title: 'Demo Videos',
+        subtitle: 'Watermarked sample videos made for prospects before the project is confirmed.',
+        actions: `<button class="${MV.btn.primary}" data-open-modal="m-req"><i data-lucide="plus" class="h-4 w-4"></i>Request demo</button>`,
+      });
+
+      const steps = [
+        ['clipboard-list', 'Requested'], ['pen-tool', 'In production'], ['circle-check', 'Ready'],
+        ['send', 'Sent to client'], ['eye', 'Viewed'], ['thumbs-up', 'Approved'],
+      ];
+      MV.$('#flow').innerHTML = steps.map(([i, l], n) => `
+        <li class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600">
+          <span class="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white text-[10px] font-bold text-slate-500 ring-1 ring-slate-200">${n + 1}</span>
+          <i data-lucide="${i}" class="h-3.5 w-3.5 text-slate-400"></i>${l}
+        </li>`).join('');
+
+      const filters = ['All', 'In production', 'Ready', 'Sent', 'Viewed', 'Approved', 'Rejected'];
+      const state = { f: 'All', q: '' };
+      MV.$('#pills').innerHTML = filters.map((f) => {
+        const c = f === 'All' ? MV.demos.length : MV.demos.filter((d) => d.status === f).length;
+        return `<button class="mv-pill shrink-0" aria-selected="${f === 'All'}" data-f="${f}">${f}<span class="mv-pill-count">${c}</span></button>`;
+      }).join('');
+
+      function render() {
+        const q = state.q.toLowerCase();
+        const list = MV.demos.filter((d) => (state.f === 'All' || d.status === state.f) && (!q || (d.title + d.company).toLowerCase().includes(q)));
+        MV.$('#grid').innerHTML = list.map((d, i) => {
+          const m = MV.member(d.assignee);
+          const v = d.versions[0];
+          const link = `https://review.medviber.com/d/${d.id.toLowerCase()}`;
+          return `
+            <article class="mv-card mv-fade group flex flex-col overflow-hidden transition hover:shadow-pop" style="animation-delay:${i * 30}ms">
+              <a href="client-review.html?demo=${d.id}" target="_blank" class="relative block p-2 pb-0">
+                ${MV.thumb(d.theme, { duration: d.duration, label: v ? 'v' + v.v + ' · watermarked' : 'draft', play: d.status !== 'In production' })}
+                ${d.status === 'In production' ? `<div class="absolute inset-2 bottom-0 grid place-items-center rounded-xl bg-slate-900/55 backdrop-blur-[1px]"><div class="text-center text-white"><i data-lucide="loader" class="mx-auto h-6 w-6 animate-spin [animation-duration:3s]"></i><p class="mt-2 text-xs font-medium">In production</p></div></div>` : ''}
+              </a>
+              <div class="flex flex-1 flex-col p-4">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h3 class="truncate text-sm font-semibold text-slate-900">${d.title}</h3>
+                    <a href="${d.leadId ? 'lead-detail.html?id=' + d.leadId + '&tab=demos' : '#'}" class="truncate text-xs text-slate-500 hover:text-brand-700">${d.company}</a>
+                  </div>
+                  ${MV.badge(d.status)}
+                </div>
+                <div class="mt-4 grid grid-cols-3 gap-2 text-xs">
+                  <div><p class="text-slate-400">Due</p><p class="mt-0.5">${['Approved', 'Rejected'].includes(d.status) ? '<span class="text-slate-500">Done</span>' : MV.dueLabel(d.due)}</p></div>
+                  <div><p class="text-slate-400">Versions</p><p class="mt-0.5 font-medium text-slate-700">${d.versions.length || '—'}</p></div>
+                  <div><p class="text-slate-400">Views</p><p class="mt-0.5 flex items-center gap-1 font-medium text-slate-700"><i data-lucide="eye" class="h-3 w-3 text-slate-400"></i>${d.views}</p></div>
+                </div>
+                <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                  <div class="flex items-center gap-2">${MV.avatar(m, 'h-6 w-6 text-[9px]')}<span class="text-xs text-slate-600">${m.name}</span></div>
+                  <div class="flex items-center gap-1">
+                    ${d.status === 'Ready' ? `<button class="${MV.btn.primary} !px-2.5 !py-1 text-xs" data-send="${d.id}"><i data-lucide="send" class="h-3.5 w-3.5"></i>Send</button>` : ''}
+                    ${v ? `<button class="${MV.btn.icon} !h-7 !w-7" title="Copy review link" data-copy="${link}"><i data-lucide="link" class="h-3.5 w-3.5"></i></button>` : ''}
+                    <button class="${MV.btn.icon} !h-7 !w-7" title="Upload version" data-open-modal="m-up"><i data-lucide="upload" class="h-3.5 w-3.5"></i></button>
+                  </div>
+                </div>
+              </div>
+            </article>`;
+        }).join('') || `<div class="col-span-full rounded-2xl border-2 border-dashed border-slate-200 p-12 text-center text-sm text-slate-500">No demos in this status.</div>`;
+        MV.icons();
+      }
+
+      MV.$('#pills').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { state.f = b.dataset.f; render(); } });
+      MV.$('#q').addEventListener('input', (e) => { state.q = e.target.value; render(); });
+      MV.$('#grid').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-send]');
+        if (!b) return;
+        const d = MV.demo(b.dataset.send);
+        d.status = 'Sent';
+        d.versions[0].status = 'Sent';
+        render();
+        MV.toast(`Review link for <b>${d.title}</b> sent to ${d.company}`, 'brand');
+      });
+
+      const openLeads = MV.leads.filter((l) => ['inquiry', 'demo'].includes(l.stage));
+      MV.mountModal(MV.modal({
+        id: 'm-req', title: 'Request demo video', subtitle: 'The assigned creative gets notified with the brief.',
+        body: `<div class="space-y-4">
+          ${MV.field('For lead', MV.select(openLeads.map((l) => `${l.company} (${l.id})`)))}
+          ${MV.field('Demo title', MV.input('placeholder="e.g. Spine Surgery – 3D Teaser"'))}
+          <div class="grid gap-4 sm:grid-cols-2">
+            ${MV.field('Assign to', MV.select(MV.team.filter((t) => ['Editorial', 'Digital'].includes(t.dept)).map((t) => t.name)))}
+            ${MV.field('Due date', MV.input('type="date" value="2026-11-30"'))}
+          </div>
+          ${MV.field('Duration', MV.select(['20–30 sec', '30–45 sec', '45–60 sec']))}
+          ${MV.field('Instructions', MV.textarea('placeholder="Style, key scenes, references…"', 3))}
+        </div>`,
+        footer: `<button class="${MV.btn.secondary}" data-close>Cancel</button><button class="${MV.btn.primary}" id="req-go"><i data-lucide="send" class="h-4 w-4"></i>Send request</button>`,
+      }));
+      MV.mountModal(MV.modal({
+        id: 'm-up', title: 'Upload demo version',
+        body: `<div class="space-y-4">${MV.uploader()}
+          ${MV.field('Notes for client', MV.textarea('placeholder="What’s new in this version?"', 2))}
+          <label class="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" /> Apply Medviber watermark</label></div>`,
+        footer: `<button class="${MV.btn.secondary}" data-close>Cancel</button><button class="${MV.btn.primary}" data-close data-toast="Version uploaded & watermarked"><i data-lucide="upload" class="h-4 w-4"></i>Upload</button>`,
+      }));
+      MV.$('#req-go').addEventListener('click', () => {
+        MV.closeModal('m-req');
+        MV.demos.unshift({ id: 'D-222', leadId: 'L-1044', company: 'NeuroSpine Institute', title: 'MISS Spine Surgery – 3D Teaser', duration: '0:40', assignee: 8, requested: '2026-11-24', due: '2026-11-30', status: 'In production', theme: 7, views: 0, versions: [] });
+        state.f = 'All';
+        MV.$$('#pills button').forEach((b) => b.setAttribute('aria-selected', b.dataset.f === 'All'));
+        render();
+        MV.toast('Demo request created and assigned');
+      });
+
+      render();
+      if (MV.param('new')) MV.openModal('m-req');
+    });
+  </script>
+</body>
+</html>

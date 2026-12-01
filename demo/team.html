@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Team · Medviber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+</head>
+<body data-page="team">
+  <aside id="sidebar"></aside>
+  <div class="lg:pl-64">
+    <header id="topbar"></header>
+    <main class="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8">
+      <div id="header"></div>
+      <section id="depts" class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-5"></section>
+      <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div class="flex gap-2 overflow-x-auto" data-pills id="pills"></div>
+        <div class="relative md:w-72">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+          <input id="q" placeholder="Search people or roles…" class="mv-input !pl-9" />
+        </div>
+      </div>
+      <div id="grid" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"></div>
+    </main>
+  </div>
+
+  <script>
+    MV.ready(() => {
+      MV.$('#header').innerHTML = MV.pageHeader({
+        title: 'Team',
+        subtitle: `${MV.team.length} members across sales, delivery and creative.`,
+        actions: `<button class="${MV.btn.primary}" data-open-modal="m-invite"><i data-lucide="user-plus" class="h-4 w-4"></i>Invite member</button>`,
+      });
+
+      const DEPT = { Management: ['crown', 'slate'], Sales: ['handshake', 'blue'], Delivery: ['clipboard-list', 'brand'], Editorial: ['pen-line', 'violet'], Digital: ['clapperboard', 'amber'] };
+      MV.$('#depts').innerHTML = Object.entries(DEPT).map(([d, [i, t]]) => {
+        const ms = MV.team.filter((m) => m.dept === d);
+        return `
+          <div class="mv-card p-4">
+            <div class="flex items-center justify-between">${MV.iconChip(i, t, 'h-8 w-8')}${MV.avatarStack(ms.map((m) => m.id), 'h-6 w-6 text-[9px]', 3)}</div>
+            <p class="mt-3 text-sm font-semibold text-slate-900">${d}</p>
+            <p class="text-xs text-slate-500">${ms.length} member${ms.length > 1 ? 's' : ''}</p>
+          </div>`;
+      }).join('');
+
+      // Derived workload
+      const stats = (m) => {
+        const projects = MV.projects.filter((p) => p.stage < 5 && (p.pm === m.id || p.team.includes(m.id))).length;
+        const demos = MV.demos.filter((d) => d.assignee === m.id && ['In production', 'Ready'].includes(d.status)).length;
+        const leads = MV.leads.filter((l) => l.owner === m.id && l.stage !== 'confirmed').length;
+        const tasks = { 1: 4, 2: 5, 3: 3, 4: 9, 5: 8, 6: 7, 7: 11, 8: 10, 9: 6, 10: 4 }[m.id];
+        return { projects, demos, leads, tasks };
+      };
+      const STATUS = { online: ['bg-emerald-500', 'Online'], away: ['bg-amber-400', 'Away'], busy: ['bg-rose-500', 'Busy · rendering'], offline: ['bg-slate-300', 'Offline'] };
+
+      const state = { f: 'All', q: '' };
+      MV.$('#pills').innerHTML = ['All', ...Object.keys(DEPT)].map((d) => `<button class="mv-pill shrink-0" data-f="${d}" aria-selected="${d === 'All'}">${d}</button>`).join('');
+
+      function render() {
+        const q = state.q.toLowerCase();
+        MV.$('#grid').innerHTML = MV.team.filter((m) => (state.f === 'All' || m.dept === state.f) && (!q || (m.name + m.role).toLowerCase().includes(q))).map((m, i) => {
+          const s = stats(m);
+          const [dot, label] = STATUS[m.status];
+          const over = s.tasks > 10;
+          const sales = m.dept === 'Sales';
+          return `
+            <div class="mv-card mv-fade flex flex-col p-5" style="animation-delay:${i * 25}ms">
+              <div class="flex items-start justify-between">
+                <span class="relative">${MV.avatar(m, 'h-14 w-14 text-base')}<span class="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${dot}"></span></span>
+                <div class="relative" data-dropdown>
+                  <button class="${MV.btn.icon}" data-dropdown-btn><i data-lucide="ellipsis" class="h-4 w-4"></i></button>
+                  <div data-dropdown-menu class="mv-menu hidden absolute right-0 z-30 mt-1 w-44 rounded-xl bg-white p-1.5 shadow-pop ring-1 ring-slate-900/5">
+                    <button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-50" data-toast="Role editor (demo)" data-toast-tone="blue"><i data-lucide="shield" class="h-4 w-4 text-slate-400"></i>Change role</button>
+                    <button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-50" data-toast="Work reassigned" ><i data-lucide="arrow-right-left" class="h-4 w-4 text-slate-400"></i>Reassign work</button>
+                    <button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-rose-600 hover:bg-rose-50" data-toast="Access deactivated" data-toast-tone="red"><i data-lucide="user-x" class="h-4 w-4"></i>Deactivate</button>
+                  </div>
+                </div>
+              </div>
+              <p class="mt-3 font-semibold text-slate-900">${m.name}</p>
+              <p class="text-sm text-slate-500">${m.role}</p>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                ${MV.badge(m.dept, DEPT[m.dept][1])}
+                <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"><i data-lucide="shield" class="h-3 w-3"></i>${m.access}</span>
+              </div>
+              <p class="mt-3 flex items-center gap-1.5 text-xs text-slate-500"><span class="h-1.5 w-1.5 rounded-full ${dot}"></span>${label}</p>
+
+              <div class="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center">
+                ${sales
+                  ? `<div><p class="text-base font-bold text-slate-900">${s.leads}</p><p class="text-[11px] text-slate-500">Open leads</p></div>
+                     <div><p class="text-base font-bold text-slate-900">${MV.proposals.filter((p) => p.owner === m.id && ['Sent', 'Negotiating'].includes(p.status)).length}</p><p class="text-[11px] text-slate-500">Proposals</p></div>
+                     <div><p class="text-base font-bold text-slate-900">${MV.proposals.filter((p) => p.owner === m.id && p.status === 'Accepted').length}</p><p class="text-[11px] text-slate-500">Won</p></div>`
+                  : `<div><p class="text-base font-bold text-slate-900">${s.projects}</p><p class="text-[11px] text-slate-500">Projects</p></div>
+                     <div><p class="text-base font-bold text-slate-900">${s.demos}</p><p class="text-[11px] text-slate-500">Demos</p></div>
+                     <div><p class="text-base font-bold text-slate-900">${s.tasks}</p><p class="text-[11px] text-slate-500">Tasks</p></div>`}
+              </div>
+
+              <div class="mt-4">
+                <div class="flex justify-between text-xs"><span class="text-slate-500">Workload</span><span class="${over ? 'font-semibold text-rose-600' : 'text-slate-600'}">${Math.round((s.tasks / 10) * 100)}%</span></div>
+                <div class="mt-1.5 h-1.5 rounded-full bg-slate-100"><div class="h-full rounded-full ${over ? 'bg-rose-500' : s.tasks >= 8 ? 'bg-amber-400' : 'bg-brand-500'}" style="width:${Math.min(s.tasks / 10, 1) * 100}%"></div></div>
+              </div>
+
+              <div class="mt-auto flex gap-2 border-t border-slate-100 pt-4 [margin-top:1rem]">
+                <a href="mailto:${m.email}" class="${MV.btn.secondary} flex-1 !py-1.5 text-xs"><i data-lucide="mail" class="h-3.5 w-3.5"></i>Email</a>
+                <button class="${MV.btn.secondary} flex-1 !py-1.5 text-xs" data-toast="Calling ${m.name}…" data-toast-tone="blue"><i data-lucide="phone" class="h-3.5 w-3.5"></i>Call</button>
+              </div>
+            </div>`;
+        }).join('');
+        MV.icons();
+      }
+
+      MV.$('#pills').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { state.f = b.dataset.f; render(); } });
+      MV.$('#q').addEventListener('input', (e) => { state.q = e.target.value; render(); });
+
+      MV.mountModal(MV.modal({
+        id: 'm-invite', title: 'Invite team member', subtitle: 'They’ll receive an email to set up their account.',
+        body: `<div class="grid gap-4 sm:grid-cols-2">
+          ${MV.field('Full name', MV.input('placeholder="e.g. Neha Patil"'))}
+          ${MV.field('Work email', MV.input('type="email" placeholder="name@medviber.com"'))}
+          ${MV.field('Job title', MV.input('placeholder="2D Animator"'))}
+          ${MV.field('Department', MV.select(Object.keys(DEPT)))}
+          <div class="sm:col-span-2">${MV.field('Access role', MV.select(['Creative – sees assigned demos & projects', 'Project Manager – manages projects & client links', 'Sales – manages leads, demos & proposals', 'Admin – full access incl. invoices & settings']))}</div>
+        </div>`,
+        footer: `<button class="${MV.btn.secondary}" data-close>Cancel</button><button class="${MV.btn.primary}" data-close data-toast="Invitation sent"><i data-lucide="send" class="h-4 w-4"></i>Send invite</button>`,
+      }));
+
+      render();
+    });
+  </script>
+</body>
+</html>

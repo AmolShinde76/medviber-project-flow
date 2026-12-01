@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard · Medviber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+</head>
+<body data-page="dashboard">
+  <aside id="sidebar"></aside>
+  <div class="lg:pl-64">
+    <header id="topbar"></header>
+    <main class="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8">
+      <div id="header"></div>
+
+      <!-- KPI tiles -->
+      <section id="kpis" class="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5"></section>
+
+      <!-- Funnel + Attention -->
+      <section class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <div class="mv-card p-5 xl:col-span-2">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">Sales funnel</h2>
+              <p class="text-sm text-slate-500">Inquiry → Order confirmed · Q4 2026</p>
+            </div>
+            <div class="mv-seg" role="tablist">
+              <button aria-selected="false">Month</button>
+              <button aria-selected="true">Quarter</button>
+              <button aria-selected="false">Year</button>
+            </div>
+          </div>
+          <div id="funnel" class="mt-6 space-y-3"></div>
+          <div class="mt-6 grid grid-cols-3 gap-3 border-t border-slate-100 pt-5 text-center sm:text-left">
+            <div><p class="text-xs text-slate-500">Inquiry → Customer</p><p class="mt-1 text-xl font-bold text-slate-900">21.4%</p></div>
+            <div><p class="text-xs text-slate-500">Avg. days to convert</p><p class="mt-1 text-xl font-bold text-slate-900">18 days</p></div>
+            <div><p class="text-xs text-slate-500">Demo → Proposal</p><p class="mt-1 text-xl font-bold text-slate-900">57.7%</p></div>
+          </div>
+        </div>
+
+        <div class="mv-card flex flex-col p-5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-slate-900">Needs attention</h2>
+            <span class="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">5</span>
+          </div>
+          <div id="attention" class="mt-4 flex-1 space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- Revenue + Projects by stage -->
+      <section class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <div class="mv-card p-5 xl:col-span-2">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">Invoiced revenue</h2>
+              <p class="text-sm text-slate-500">Last 6 months · ₹ in lakhs</p>
+            </div>
+            <div class="text-right">
+              <p class="text-2xl font-bold tracking-tight text-slate-900">₹40.08 L</p>
+              <p class="inline-flex items-center gap-1 text-xs font-medium text-emerald-600"><i data-lucide="trending-up" class="h-3.5 w-3.5"></i> 32% vs previous 6 months</p>
+            </div>
+          </div>
+          <div id="revenue" class="mt-6"></div>
+        </div>
+
+        <div class="mv-card p-5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-slate-900">Projects by stage</h2>
+            <a href="projects.html" class="text-xs font-medium text-brand-700 hover:underline">View all</a>
+          </div>
+          <div id="stages" class="mt-4 space-y-3.5"></div>
+        </div>
+      </section>
+
+      <!-- Demos + Activity + Team -->
+      <section class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <div class="mv-card p-5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-slate-900">Demo videos in pipeline</h2>
+            <a href="demos.html" class="text-xs font-medium text-brand-700 hover:underline">All demos</a>
+          </div>
+          <div id="demos" class="mt-4 space-y-3"></div>
+        </div>
+
+        <div class="mv-card p-5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-slate-900">Recent activity</h2>
+            <span class="inline-flex items-center gap-1.5 text-xs text-slate-500"><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span>Live</span>
+          </div>
+          <ol id="activity" class="relative mt-4 space-y-4"></ol>
+        </div>
+
+        <div class="mv-card p-5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-slate-900">Team workload</h2>
+            <a href="team.html" class="text-xs font-medium text-brand-700 hover:underline">Team</a>
+          </div>
+          <p class="mt-0.5 text-xs text-slate-500">Open tasks per person</p>
+          <div id="workload" class="mt-4 space-y-3"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    MV.ready(() => {
+      const me = MV.member(MV.currentUser);
+      MV.$('#header').innerHTML = MV.pageHeader({
+        title: `Good morning, ${me.name.split(' ')[0]} 👋`,
+        subtitle: 'Tuesday, 24 November 2026 · Here’s what’s happening across sales and delivery today.',
+        actions: `
+          <button class="${MV.btn.secondary}"><i data-lucide="calendar" class="h-4 w-4 text-slate-400"></i>Nov 2026<i data-lucide="chevron-down" class="h-4 w-4 text-slate-400"></i></button>
+          <button class="${MV.btn.secondary}" data-toast="Report exported as PDF"><i data-lucide="download" class="h-4 w-4 text-slate-400"></i>Export</button>`,
+      });
+
+      /* KPIs */
+      const kpis = [
+        { label: 'New inquiries', value: '9', sub: 'this month', delta: '+28%', up: true, icon: 'inbox', tone: 'blue', href: 'leads.html' },
+        { label: 'Demos in production', value: MV.demos.filter((d) => ['In production', 'Ready'].includes(d.status)).length, sub: '1 due today', delta: '', icon: 'clapperboard', tone: 'violet', href: 'demos.html' },
+        { label: 'Proposals out', value: MV.inrShort(MV.proposals.filter((p) => ['Sent', 'Negotiating'].includes(p.status)).reduce((a, p) => a + p.value, 0)), sub: '3 awaiting reply', delta: '', icon: 'file-text', tone: 'amber', href: 'proposals.html' },
+        { label: 'Active projects', value: MV.projects.filter((p) => p.stage < 5).length, sub: '1 delayed', delta: '', icon: 'folder-kanban', tone: 'brand', href: 'projects.html' },
+        { label: 'Invoiced (Nov)', value: MV.inrShort(692500), sub: 'vs ₹9.62 L in Oct', delta: '−28%', up: false, icon: 'indian-rupee', tone: 'green', href: 'invoices.html' },
+      ];
+      MV.$('#kpis').innerHTML = kpis.map((k, i) => `
+        <a href="${k.href}" class="mv-card mv-fade group p-4 transition hover:-translate-y-0.5 hover:shadow-pop ${i === 4 ? 'col-span-2 md:col-span-1' : ''}" style="animation-delay:${i * 40}ms">
+          <div class="flex items-center justify-between">
+            ${MV.iconChip(k.icon, k.tone)}
+            ${k.delta ? `<span class="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${k.up ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}"><i data-lucide="${k.up ? 'arrow-up-right' : 'arrow-down-right'}" class="h-3 w-3"></i>${k.delta.replace(/[+−]/, '')}</span>` : `<i data-lucide="arrow-up-right" class="h-4 w-4 text-slate-300 transition group-hover:text-brand-600"></i>`}
+          </div>
+          <p class="mt-4 text-2xl font-bold tracking-tight text-slate-900">${k.value}</p>
+          <p class="mt-0.5 text-sm font-medium text-slate-700">${k.label}</p>
+          <p class="text-xs text-slate-500">${k.sub}</p>
+        </a>`).join('');
+
+      /* Funnel */
+      const funnel = [
+        { label: 'Inquiries received', n: 42, icon: 'inbox' },
+        { label: 'Demo / solution shared', n: 26, icon: 'clapperboard' },
+        { label: 'Proposal shared', n: 15, icon: 'file-text' },
+        { label: 'Order confirmed', n: 9, icon: 'badge-check' },
+      ];
+      const shades = ['bg-brand-300', 'bg-brand-400', 'bg-brand-600', 'bg-brand-800'];
+      MV.$('#funnel').innerHTML = funnel.map((f, i) => {
+        const pct = (f.n / funnel[0].n) * 100;
+        const conv = i ? Math.round((f.n / funnel[i - 1].n) * 100) : null;
+        return `
+          ${conv !== null ? `<div class="flex items-center gap-2 pl-[11.5rem] text-[11px] text-slate-400 max-sm:pl-0"><i data-lucide="corner-down-right" class="h-3 w-3"></i>${conv}% moved forward</div>` : ''}
+          <div class="flex items-center gap-4" data-tip="<b>${f.label}</b><br>${f.n} leads · ${Math.round(pct)}% of inquiries">
+            <div class="flex w-44 shrink-0 items-center gap-2 text-sm text-slate-600 max-sm:w-32"><i data-lucide="${f.icon}" class="h-4 w-4 text-slate-400"></i><span class="truncate">${f.label}</span></div>
+            <div class="relative h-9 flex-1 rounded-lg bg-slate-50">
+              <div class="flex h-full items-center rounded-lg ${shades[i]} transition-all duration-700" style="width:${pct}%"></div>
+            </div>
+            <span class="w-10 shrink-0 text-right text-sm font-semibold tabular-nums text-slate-900">${f.n}</span>
+          </div>`;
+      }).join('');
+
+      /* Needs attention */
+      const att = [
+        { icon: 'clock', tone: 'red', title: 'PRJ-027 Novacure is 2 days overdue', sub: 'Digital work · Sneha Kulkarni', href: 'project-detail.html?id=PRJ-027' },
+        { icon: 'receipt-indian-rupee', tone: 'red', title: 'INV-2026-060 overdue · ₹49,000', sub: 'Lifeline Diagnostics · 11 days', href: 'invoices.html' },
+        { icon: 'clapperboard', tone: 'amber', title: 'BioAxis demo ready – not sent yet', sub: 'Due today · Meera Pillai', href: 'lead-detail.html?id=L-1036' },
+        { icon: 'user-check', tone: 'amber', title: 'CardioCare approval pending 5 days', sub: 'Editorial approval · Script v2', href: 'project-detail.html?id=PRJ-030' },
+        { icon: 'inbox', tone: 'blue', title: '2 new inquiries not assigned a demo', sub: 'Sunrise Hospital, NeuroSpine', href: 'leads.html' },
+      ];
+      MV.$('#attention').innerHTML = att.map((a) => `
+        <a href="${a.href}" class="group flex items-center gap-3 rounded-xl p-2.5 transition hover:bg-slate-50">
+          ${MV.iconChip(a.icon, a.tone)}
+          <div class="min-w-0 flex-1"><p class="truncate text-sm font-medium text-slate-800">${a.title}</p><p class="truncate text-xs text-slate-500">${a.sub}</p></div>
+          <i data-lucide="chevron-right" class="h-4 w-4 text-slate-300 group-hover:text-slate-500"></i>
+        </a>`).join('');
+
+      /* Revenue bars */
+      const max = 1000000;
+      const ticks = [0, 2.5, 5, 7.5, 10];
+      MV.$('#revenue').innerHTML = `
+        <div class="relative h-60">
+          <div class="absolute inset-0 flex flex-col-reverse justify-between pb-6">
+            ${ticks.map((t) => `<div class="relative border-t border-dashed border-slate-100"><span class="absolute -top-2 left-0 bg-white pr-2 text-[11px] tabular-nums text-slate-400">${t}</span></div>`).join('')}
+          </div>
+          <div class="absolute inset-0 flex items-end gap-3 pb-6 pl-10 sm:gap-6">
+            ${MV.revenue.map((r, i) => {
+              const h = (r.v / max) * 100;
+              const last = i === MV.revenue.length - 1;
+              const peak = r.v === Math.max(...MV.revenue.map((x) => x.v));
+              return `
+                <div class="group relative flex h-full flex-1 flex-col items-center justify-end" data-tip="<b>${r.m} 2026</b><br>${MV.inr(r.v)} invoiced${last ? '<br><span class=&quot;text-slate-400&quot;>month in progress</span>' : ''}">
+                  ${peak || last ? `<span class="mb-1.5 text-xs font-semibold tabular-nums text-slate-700">${MV.inrShort(r.v)}</span>` : ''}
+                  <div class="w-full max-w-[44px] rounded-t-[4px] ${last ? 'bg-brand-300 bg-[repeating-linear-gradient(135deg,transparent_0_5px,rgba(255,255,255,.45)_5px_8px)]' : 'bg-brand-600'} transition group-hover:opacity-80" style="height:${h}%"></div>
+                  <span class="absolute -bottom-6 text-xs text-slate-500">${r.m}</span>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+
+      /* Projects by stage */
+      const counts = MV.projectStages.map((s, i) => MV.projects.filter((p) => p.stage === i).length);
+      const maxC = Math.max(...counts);
+      MV.$('#stages').innerHTML = MV.projectStages.map((s, i) => `
+        <div data-tip="<b>${s.label}</b><br>${counts[i]} project${counts[i] === 1 ? '' : 's'}">
+          <div class="mb-1.5 flex items-center justify-between text-sm">
+            <span class="flex items-center gap-2 text-slate-600"><i data-lucide="${s.icon}" class="h-4 w-4 text-slate-400"></i>${s.short}</span>
+            <span class="font-semibold tabular-nums text-slate-900">${counts[i]}</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-100"><div class="h-full rounded-full ${i >= 5 ? 'bg-slate-400' : 'bg-brand-500'}" style="width:${counts[i] ? (counts[i] / maxC) * 100 : 0}%"></div></div>
+        </div>`).join('');
+
+      /* Demos */
+      MV.$('#demos').innerHTML = MV.demos.filter((d) => ['In production', 'Ready', 'Sent', 'Viewed'].includes(d.status)).map((d) => `
+        <a href="${d.leadId ? 'lead-detail.html?id=' + d.leadId : 'demos.html'}" class="group flex items-center gap-3 rounded-xl p-1.5 transition hover:bg-slate-50">
+          <div class="w-24 shrink-0">${MV.thumb(d.theme, { size: 'sm', rounded: 'rounded-lg', duration: d.duration, play: false })}</div>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-medium text-slate-800">${d.title}</p>
+            <p class="truncate text-xs text-slate-500">${d.company}</p>
+            <div class="mt-1.5 flex items-center gap-2">${MV.badge(d.status)}<span class="text-xs">${MV.dueLabel(d.due)}</span></div>
+          </div>
+          ${MV.avatar(d.assignee, 'h-6 w-6 text-[9px]')}
+        </a>`).join('');
+
+      /* Activity */
+      MV.$('#activity').innerHTML = MV.activity.slice(0, 6).map((a, i, arr) => {
+        const m = typeof a.who === 'number' ? MV.member(a.who) : null;
+        const who = m ? `<b class="font-semibold text-slate-800">${m.name}</b>` : a.who === 'client' ? `<b class="font-semibold text-slate-800">${a.name}</b> <span class="text-slate-400">(${a.org})</span>` : '';
+        return `
+          <li class="relative flex gap-3">
+            ${i < arr.length - 1 ? '<span class="absolute left-4 top-9 h-[calc(100%-12px)] w-px bg-slate-100"></span>' : ''}
+            ${m ? MV.avatar(m, 'h-8 w-8 text-[10px]') : MV.iconChip(a.icon, a.tone, 'h-8 w-8')}
+            <a href="${a.href}" class="min-w-0 flex-1 text-sm text-slate-600 hover:text-slate-900 [&_b]:font-medium [&_b]:text-slate-800">
+              ${who} ${a.text}
+              <p class="mt-0.5 text-xs text-slate-400">${a.time}</p>
+            </a>
+          </li>`;
+      }).join('');
+
+      /* Workload */
+      const load = { 4: 9, 5: 8, 6: 7, 7: 11, 8: 10, 9: 6, 10: 4, 2: 5, 3: 3 };
+      const ids = Object.keys(load).map(Number).sort((a, b) => load[b] - load[a]);
+      MV.$('#workload').innerHTML = ids.slice(0, 7).map((id) => {
+        const m = MV.member(id), v = load[id], cap = 10;
+        const over = v > cap;
+        return `
+          <div class="flex items-center gap-3" data-tip="<b>${m.name}</b><br>${v} open tasks · capacity ${cap}">
+            ${MV.avatar(m, 'h-7 w-7 text-[10px]')}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between text-xs"><span class="truncate font-medium text-slate-700">${m.name}</span><span class="tabular-nums ${over ? 'font-semibold text-rose-600' : 'text-slate-500'}">${v}${over ? ' · over' : ''}</span></div>
+              <div class="mt-1 h-1.5 rounded-full bg-slate-100"><div class="h-full rounded-full ${over ? 'bg-rose-500' : v >= 8 ? 'bg-amber-400' : 'bg-brand-500'}" style="width:${Math.min(v / cap, 1) * 100}%"></div></div>
+            </div>
+          </div>`;
+      }).join('');
+    });
+  </script>
+</body>
+</html>

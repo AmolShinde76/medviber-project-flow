@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Leads · Medviber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+</head>
+<body data-page="leads">
+  <aside id="sidebar"></aside>
+  <div class="lg:pl-64">
+    <header id="topbar"></header>
+    <main class="mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8">
+      <div id="header"></div>
+
+      <!-- Summary strip -->
+      <div id="summary" class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4"></div>
+
+      <!-- Filters -->
+      <div class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div class="relative flex-1 lg:max-w-xs">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+          <input id="q" type="text" placeholder="Search company, contact, specialty…" class="mv-input !pl-9" />
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="f-owner" class="mv-input !w-auto !py-2 text-sm"><option value="">All owners</option></select>
+          <select id="f-priority" class="mv-input !w-auto !py-2 text-sm"><option value="">Any priority</option><option>High</option><option>Medium</option><option>Low</option></select>
+          <select id="f-type" class="mv-input !w-auto !py-2 text-sm"><option value="">All client types</option></select>
+          <button id="clear" class="${MV.btn.ghost} hidden text-sm text-slate-500 hover:text-slate-800">Clear</button>
+        </div>
+        <div class="lg:ml-auto">
+          <div class="mv-seg" id="view-toggle">
+            <button aria-selected="true" data-view="board"><i data-lucide="columns-3" class="h-4 w-4"></i>Board</button>
+            <button aria-selected="false" data-view="list"><i data-lucide="list" class="h-4 w-4"></i>List</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Board -->
+      <div id="board" class="mv-scroll -mx-4 flex gap-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"></div>
+
+      <!-- List -->
+      <div id="list" class="mv-card hidden overflow-hidden">
+        <div class="mv-scroll overflow-x-auto">
+          <table class="mv-table w-full min-w-[960px]">
+            <thead><tr><th>Lead</th><th>Contact</th><th>Stage</th><th>Video type</th><th class="text-right">Est. value</th><th>Owner</th><th>Received</th><th>Priority</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    MV.ready(() => {
+      MV.$('#header').innerHTML = MV.pageHeader({
+        title: 'Leads',
+        subtitle: 'Track every inquiry from first contact until the order is confirmed. Drag cards to move them between stages.',
+        actions: `
+          <button class="${MV.btn.secondary}" data-toast="Leads exported to CSV"><i data-lucide="download" class="h-4 w-4 text-slate-400"></i>Export</button>
+          <button class="${MV.btn.primary}" data-open-modal="m-new-lead"><i data-lucide="plus" class="h-4 w-4"></i>New lead</button>`,
+      });
+      MV.$('#clear').className = MV.btn.ghost + ' hidden';
+
+      // Filter options
+      MV.team.filter((t) => t.dept === 'Sales').forEach((t) => MV.$('#f-owner').insertAdjacentHTML('beforeend', `<option value="${t.id}">${t.name}</option>`));
+      [...new Set(MV.leads.map((l) => l.type))].forEach((t) => MV.$('#f-type').insertAdjacentHTML('beforeend', `<option>${t}</option>`));
+
+      const state = { view: 'board', q: '', owner: '', priority: '', type: '' };
+      const filtered = () => MV.leads.filter((l) => {
+        const q = state.q.toLowerCase();
+        return (!q || [l.company, l.contact, l.specialty, l.videoType, l.city].join(' ').toLowerCase().includes(q))
+          && (!state.owner || l.owner === +state.owner)
+          && (!state.priority || l.priority === state.priority)
+          && (!state.type || l.type === state.type);
+      });
+
+      function summary() {
+        MV.$('#summary').innerHTML = MV.salesStages.map((s) => {
+          const ls = MV.leads.filter((l) => l.stage === s.id);
+          return `
+            <div class="mv-card flex items-center gap-3 p-3.5">
+              ${MV.iconChip(s.icon, s.tone)}
+              <div class="min-w-0">
+                <p class="truncate text-xs font-medium text-slate-500">${s.label}</p>
+                <p class="text-lg font-bold leading-tight text-slate-900">${ls.length} <span class="text-sm font-medium text-slate-400">· ${MV.inrShort(ls.reduce((a, l) => a + l.value, 0))}</span></p>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      function card(l) {
+        const demo = l.demoId ? MV.demo(l.demoId) : null;
+        return `
+          <article draggable="true" data-id="${l.id}" class="mv-kcard group rounded-xl bg-white p-3.5 shadow-card ring-1 ring-slate-900/5 transition hover:shadow-pop hover:ring-slate-900/10">
+            <div class="flex items-start justify-between gap-2">
+              <a href="lead-detail.html?id=${l.id}" class="min-w-0">
+                <p class="truncate text-sm font-semibold text-slate-900 group-hover:text-brand-700">${l.company}</p>
+                <p class="truncate text-xs text-slate-500">${l.contact} · ${l.city}</p>
+              </a>
+              ${MV.badge(l.priority, null, '!px-1.5')}
+            </div>
+            <div class="mt-3 flex flex-wrap gap-1.5">
+              <span class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600"><i data-lucide="video" class="h-3 w-3"></i>${l.videoType}</span>
+              <span class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600"><i data-lucide="stethoscope" class="h-3 w-3"></i>${l.specialty}</span>
+            </div>
+            ${demo && l.stage === 'demo' ? `
+              <div class="mt-3 flex items-center gap-2 rounded-lg bg-violet-50/70 p-2 ring-1 ring-inset ring-violet-100">
+                <div class="w-14 shrink-0">${MV.thumb(demo.theme, { size: 'sm', rounded: 'rounded-md', play: false })}</div>
+                <div class="min-w-0 flex-1"><p class="truncate text-[11px] font-medium text-slate-700">Demo v${demo.versions.length || 1}</p>${MV.badge(demo.status, null, '!text-[10px] !px-1.5 !py-0')}</div>
+              </div>` : ''}
+            ${l.projectId ? `<a href="project-detail.html?id=${l.projectId}" class="mt-3 flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2 py-1.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/15 hover:bg-emerald-100"><i data-lucide="folder-check" class="h-3.5 w-3.5"></i>Converted · ${l.projectId}<i data-lucide="arrow-up-right" class="ml-auto h-3.5 w-3.5"></i></a>` : ''}
+            <div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3">
+              <span class="text-sm font-semibold tabular-nums text-slate-900">${MV.inr(l.value)}</span>
+              <div class="flex items-center gap-2 text-[11px] text-slate-400"><span>${MV.date(l.received, false)}</span>${MV.avatar(l.owner, 'h-6 w-6 text-[9px]')}</div>
+            </div>
+          </article>`;
+      }
+
+      function board() {
+        const data = filtered();
+        MV.$('#board').innerHTML = MV.salesStages.map((s) => {
+          const ls = data.filter((l) => l.stage === s.id);
+          const [, dot] = MV.TONES[s.tone];
+          return `
+            <section class="mv-col flex min-w-[272px] flex-1 flex-col rounded-2xl bg-slate-100/70 p-2 transition" data-stage="${s.id}">
+              <header class="flex items-center justify-between gap-2 px-2 pb-3 pt-1.5">
+                <div class="flex min-w-0 items-center gap-2">
+                  <span class="h-2 w-2 rounded-full ${dot}"></span>
+                  <h3 class="truncate text-sm font-semibold text-slate-800" title="${s.label}">${s.label}</h3>
+                  <span class="rounded-full bg-white px-1.5 text-xs font-semibold text-slate-500 ring-1 ring-slate-200">${ls.length}</span>
+                </div>
+                <span class="shrink-0 whitespace-nowrap text-xs font-medium text-slate-500">${MV.inrShort(ls.reduce((a, l) => a + l.value, 0))}</span>
+              </header>
+              <div class="flex min-h-[120px] flex-1 flex-col gap-2.5" data-drop>
+                ${ls.map(card).join('') || `<div class="grid flex-1 place-items-center rounded-xl border-2 border-dashed border-slate-200 p-6 text-center text-xs text-slate-400">Drop leads here</div>`}
+              </div>
+              ${s.id === 'inquiry' ? `<button class="mt-2 flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium text-slate-500 hover:bg-white hover:text-slate-800" data-open-modal="m-new-lead"><i data-lucide="plus" class="h-4 w-4"></i>Add inquiry</button>` : ''}
+            </section>`;
+        }).join('');
+        wireDnD();
+      }
+
+      function list() {
+        MV.$('#rows').innerHTML = filtered().map((l) => `
+          <tr class="cursor-pointer" onclick="location.href='lead-detail.html?id=${l.id}'">
+            <td><div class="flex items-center gap-3">${MV.orgLogo(l.company, 'bg-slate-800', 'h-9 w-9 text-xs')}<div><p class="font-medium text-slate-900">${l.company}</p><p class="text-xs text-slate-500">${l.id} · ${l.city}</p></div></div></td>
+            <td><p class="text-slate-800">${l.contact}</p><p class="text-xs text-slate-500">${l.designation}</p></td>
+            <td>${MV.stageBadge(l.stage)}</td>
+            <td class="text-slate-600">${l.videoType}</td>
+            <td class="text-right font-medium tabular-nums text-slate-900">${MV.inr(l.value)}</td>
+            <td><div class="flex items-center gap-2">${MV.avatar(l.owner, 'h-6 w-6 text-[9px]')}<span class="text-slate-600">${MV.member(l.owner).name.split(' ')[0]}</span></div></td>
+            <td class="text-slate-500">${MV.date(l.received)}</td>
+            <td>${MV.badge(l.priority)}</td>
+            <td class="text-right"><i data-lucide="chevron-right" class="h-4 w-4 text-slate-300"></i></td>
+          </tr>`).join('') || `<tr><td colspan="9" class="py-12 text-center text-slate-500">No leads match these filters.</td></tr>`;
+      }
+
+      function render() {
+        summary();
+        state.view === 'board' ? board() : list();
+        MV.$('#board').classList.toggle('hidden', state.view !== 'board');
+        MV.$('#list').classList.toggle('hidden', state.view !== 'list');
+        MV.$('#clear').classList.toggle('hidden', !(state.q || state.owner || state.priority || state.type));
+        MV.icons();
+      }
+
+      function wireDnD() {
+        let dragId = null;
+        MV.$$('.mv-kcard').forEach((c) => {
+          c.addEventListener('dragstart', (e) => { dragId = c.dataset.id; c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+          c.addEventListener('dragend', () => c.classList.remove('dragging'));
+        });
+        MV.$$('.mv-col').forEach((col) => {
+          col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('drag-over'); });
+          col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('drag-over'); });
+          col.addEventListener('drop', (e) => {
+            e.preventDefault();
+            col.classList.remove('drag-over');
+            const l = MV.lead(dragId);
+            const to = col.dataset.stage;
+            if (!l || l.stage === to) return;
+            l.stage = to;
+            render();
+            const s = MV.salesStages.find((x) => x.id === to);
+            MV.toast(`<b>${l.company}</b> moved to <b>${s.label}</b>`, 'brand');
+          });
+        });
+      }
+
+      // Events
+      MV.$('#q').addEventListener('input', (e) => { state.q = e.target.value; render(); });
+      MV.$('#f-owner').addEventListener('change', (e) => { state.owner = e.target.value; render(); });
+      MV.$('#f-priority').addEventListener('change', (e) => { state.priority = e.target.value; render(); });
+      MV.$('#f-type').addEventListener('change', (e) => { state.type = e.target.value; render(); });
+      MV.$('#clear').addEventListener('click', () => {
+        Object.assign(state, { q: '', owner: '', priority: '', type: '' });
+        ['#q', '#f-owner', '#f-priority', '#f-type'].forEach((s) => (MV.$(s).value = ''));
+        render();
+      });
+      MV.$$('#view-toggle button').forEach((b) => b.addEventListener('click', () => { state.view = b.dataset.view; render(); }));
+
+      // New lead modal
+      MV.mountModal(MV.modal({
+        id: 'm-new-lead',
+        title: 'New lead / inquiry',
+        subtitle: 'Capture the brief. You can request a demo video right after saving.',
+        width: 'max-w-2xl',
+        body: `
+          <form id="f-new" class="grid gap-4 sm:grid-cols-2">
+            ${MV.field('Company / hospital *', MV.input('name="company" required placeholder="e.g. Sunrise Multispeciality Hospital"'))}
+            ${MV.field('Client type', MV.select(['Hospital', 'Pharma', 'Clinic', 'Diagnostics', 'Medical Devices', 'NGO'], 'name="type"'))}
+            ${MV.field('Contact person *', MV.input('name="contact" required placeholder="Dr. / Mr. / Ms."'))}
+            ${MV.field('Designation', MV.input('name="designation" placeholder="Medical Director"'))}
+            ${MV.field('Email', MV.input('type="email" name="email" placeholder="name@hospital.in"'))}
+            ${MV.field('Phone', MV.input('name="phone" placeholder="+91"'))}
+            ${MV.field('Specialty', MV.input('name="specialty" placeholder="Cardiology"'))}
+            ${MV.field('Video type', MV.select(['Patient Education', 'MoA Animation', '3D Surgical Animation', 'Procedure Explainer', 'Product Demo (3D)', 'CME Video Series', 'Corporate Film', 'Social Media Reels'], 'name="videoType"'))}
+            ${MV.field('Estimated value (₹)', MV.input('type="number" name="value" placeholder="150000"'))}
+            ${MV.field('Source', MV.select(['Website', 'Referral', 'Email', 'LinkedIn', 'Instagram', 'Google Ads', 'Trade show', 'Existing client'], 'name="source"'))}
+            ${MV.field('Assign to', MV.select(MV.team.filter((t) => t.dept === 'Sales').map((t) => t.name), 'name="owner"'))}
+            ${MV.field('Priority', MV.select(['Medium', 'High', 'Low'], 'name="priority"'))}
+            <div class="sm:col-span-2">${MV.field('Brief / requirements', MV.textarea('name="requirement" placeholder="What does the client want? Audience, duration, languages, references…"', 3))}</div>
+            <div class="sm:col-span-2">${MV.field('Attachments', MV.uploader('Drop brief, references or PDFs here or <span class="text-brand-700 font-medium">browse</span>', 'PDF, DOCX, images · up to 50 MB'))}</div>
+          </form>`,
+        footer: `<button class="${MV.btn.secondary}" data-close>Cancel</button><button class="${MV.btn.primary}" form="f-new" type="submit"><i data-lucide="check" class="h-4 w-4"></i>Save lead</button>`,
+      }));
+      MV.$('#f-new').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const f = Object.fromEntries(new FormData(e.target));
+        const owner = MV.team.find((t) => t.name === f.owner);
+        const id = 'L-' + (1047 + MV.leads.length - 15);
+        MV.leads.unshift({
+          id, company: f.company, type: f.type, contact: f.contact, designation: f.designation || '—', city: 'Mumbai', email: f.email, phone: f.phone,
+          specialty: f.specialty || 'General', videoType: f.videoType, stage: 'inquiry', value: +f.value || 100000, owner: owner ? owner.id : 2,
+          source: f.source, received: '2026-11-24', priority: f.priority, theme: 0, requirement: f.requirement || '',
+        });
+        e.target.reset();
+        MV.closeModal('m-new-lead');
+        render();
+        MV.toast(`Lead <b>${f.company}</b> created and assigned to ${owner ? owner.name : 'Priya Sharma'}`);
+      });
+
+      render();
+      if (MV.param('new')) MV.openModal('m-new-lead');
+    });
+  </script>
+</body>
+</html>

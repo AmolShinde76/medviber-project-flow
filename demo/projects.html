@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Projects · Medviber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+</head>
+<body data-page="projects">
+  <aside id="sidebar"></aside>
+  <div class="lg:pl-64">
+    <header id="topbar"></header>
+    <main class="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8">
+      <div id="header"></div>
+
+      <!-- Stage overview -->
+      <section class="mv-card mb-6 p-4 sm:p-5">
+        <div class="mv-scroll overflow-x-auto">
+          <ol id="pipeline" class="flex min-w-[880px] items-stretch"></ol>
+        </div>
+      </section>
+
+      <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div class="mv-scroll flex gap-2 overflow-x-auto pb-1" data-pills id="pills"></div>
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1 md:w-64">
+            <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+            <input id="q" placeholder="Search projects…" class="mv-input !pl-9" />
+          </div>
+          <div class="mv-seg" id="view">
+            <button aria-selected="true" data-v="grid" title="Cards"><i data-lucide="layout-grid" class="h-4 w-4"></i></button>
+            <button aria-selected="false" data-v="table" title="Table"><i data-lucide="list" class="h-4 w-4"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="grid" class="grid grid-cols-1 gap-5 md:grid-cols-2 2xl:grid-cols-3"></div>
+      <div id="table" class="mv-card hidden overflow-hidden">
+        <div class="mv-scroll overflow-x-auto">
+          <table class="mv-table w-full min-w-[1000px]">
+            <thead><tr><th>Project</th><th>Stage</th><th>Progress</th><th>PM</th><th>Team</th><th>Due</th><th>Health</th><th class="text-right">Value</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    MV.ready(() => {
+      MV.$('#header').innerHTML = MV.pageHeader({
+        title: 'Projects',
+        subtitle: 'Confirmed orders moving through editorial, digital and client approvals to delivery.',
+        actions: `<button class="${MV.btn.primary}" data-open-modal="m-new"><i data-lucide="plus" class="h-4 w-4"></i>New project</button>`,
+      });
+
+      const S = MV.projectStages;
+      MV.$('#pipeline').innerHTML = S.map((s, i) => {
+        const n = MV.projects.filter((p) => p.stage === i).length;
+        const approval = s.id.includes('approval');
+        return `
+          <li class="relative flex flex-1 items-center">
+            <div class="flex flex-1 flex-col items-center px-1 text-center">
+              <span class="grid h-10 w-10 place-items-center rounded-full ${n ? (approval ? 'bg-amber-50 text-amber-600 ring-1 ring-amber-200' : i >= 5 ? 'bg-slate-100 text-slate-500 ring-1 ring-slate-200' : 'bg-brand-50 text-brand-700 ring-1 ring-brand-200') : 'bg-slate-50 text-slate-300 ring-1 ring-slate-100'}"><i data-lucide="${s.icon}" class="h-4 w-4"></i></span>
+              <p class="mt-2 text-xl font-bold leading-none text-slate-900">${n}</p>
+              <p class="mt-1 text-xs text-slate-500">${s.short}</p>
+            </div>
+            ${i < S.length - 1 ? '<i data-lucide="chevron-right" class="h-4 w-4 shrink-0 text-slate-300"></i>' : ''}
+          </li>`;
+      }).join('');
+
+      const groups = {
+        All: () => true,
+        Editorial: (p) => p.stage <= 1,
+        'Awaiting client': (p) => p.stage === 2 || p.stage === 4,
+        Digital: (p) => p.stage === 3,
+        Delivered: (p) => p.stage >= 5,
+      };
+      const state = { g: 'All', q: '', v: 'grid' };
+      MV.$('#pills').innerHTML = Object.keys(groups).map((g) => `<button class="mv-pill shrink-0" data-g="${g}" aria-selected="${g === 'All'}">${g}<span class="mv-pill-count">${MV.projects.filter(groups[g]).length}</span></button>`).join('');
+
+      const progress = (p) => `
+        <div class="flex gap-1">${S.map((s, i) => `<span data-tip="${s.label}" class="h-1.5 flex-1 rounded-full ${i < p.stage ? 'bg-brand-500' : i === p.stage ? (s.id.includes('approval') ? 'bg-amber-400' : 'bg-brand-300') : 'bg-slate-100'}"></span>`).join('')}</div>`;
+
+      function card(p, i) {
+        const s = S[p.stage];
+        const client = MV.clients.find((c) => c.name === p.client);
+        return `
+          <a href="project-detail.html?id=${p.id}" class="mv-card mv-fade group flex flex-col p-5 transition hover:-translate-y-0.5 hover:shadow-pop" style="animation-delay:${i * 30}ms">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex min-w-0 items-center gap-3">
+                ${MV.orgLogo(p.client, client ? client.color : 'bg-slate-700')}
+                <div class="min-w-0"><p class="truncate text-xs font-medium text-slate-500">${p.client}</p><p class="text-xs text-slate-400">${p.id}</p></div>
+              </div>
+              ${MV.badge(p.stage >= 5 ? 'Completed' : p.health)}
+            </div>
+            <h3 class="mt-4 line-clamp-2 text-[15px] font-semibold leading-snug text-slate-900 group-hover:text-brand-700">${p.title}</h3>
+            <p class="mt-1 text-xs text-slate-500">${p.deliverables}</p>
+            <div class="mt-5">
+              <div class="mb-2 flex items-center justify-between text-xs">
+                <span class="inline-flex items-center gap-1.5 font-medium ${s.id.includes('approval') ? 'text-amber-700' : 'text-slate-700'}"><i data-lucide="${s.icon}" class="h-3.5 w-3.5"></i>${s.label}</span>
+                <span class="text-slate-400">${p.stage + 1}/${S.length}</span>
+              </div>
+              ${progress(p)}
+            </div>
+            <div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+              <div class="flex items-center gap-2">${MV.avatarStack([p.pm, ...p.team])}</div>
+              <div class="text-right text-xs">${p.stage >= 5 ? '<span class="text-slate-500">Delivered</span>' : MV.dueLabel(p.due)}<p class="font-semibold tabular-nums text-slate-800">${MV.inrShort(p.value)}</p></div>
+            </div>
+          </a>`;
+      }
+
+      function row(p) {
+        const s = S[p.stage];
+        return `
+          <tr class="cursor-pointer" onclick="location.href='project-detail.html?id=${p.id}'">
+            <td><p class="max-w-[300px] truncate font-medium text-slate-900">${p.title}</p><p class="text-xs text-slate-500">${p.id} · ${p.client}</p></td>
+            <td><span class="inline-flex items-center gap-1.5 text-sm ${s.id.includes('approval') ? 'text-amber-700' : 'text-slate-700'}"><i data-lucide="${s.icon}" class="h-3.5 w-3.5"></i>${s.short}</span></td>
+            <td class="w-40">${progress(p)}</td>
+            <td>${MV.avatar(p.pm, 'h-7 w-7 text-[10px]')}</td>
+            <td>${MV.avatarStack(p.team, 'h-6 w-6 text-[9px]')}</td>
+            <td class="text-sm">${p.stage >= 5 ? '<span class="text-slate-400">—</span>' : MV.dueLabel(p.due)}</td>
+            <td>${MV.badge(p.stage >= 5 ? 'Completed' : p.health)}</td>
+            <td class="text-right font-semibold tabular-nums">${MV.inr(p.value)}</td>
+          </tr>`;
+      }
+
+      function render() {
+        const q = state.q.toLowerCase();
+        const list = MV.projects.filter(groups[state.g]).filter((p) => !q || (p.title + p.client + p.id).toLowerCase().includes(q));
+        MV.$('#grid').innerHTML = list.map(card).join('') || '<div class="col-span-full rounded-2xl border-2 border-dashed border-slate-200 p-12 text-center text-sm text-slate-500">No projects here.</div>';
+        MV.$('#rows').innerHTML = list.map(row).join('');
+        MV.$('#grid').classList.toggle('hidden', state.v !== 'grid');
+        MV.$('#table').classList.toggle('hidden', state.v !== 'table');
+        MV.icons();
+      }
+
+      MV.$('#pills').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (b) { state.g = b.dataset.g; render(); } });
+      MV.$('#q').addEventListener('input', (e) => { state.q = e.target.value; render(); });
+      MV.$$('#view button').forEach((b) => b.addEventListener('click', () => { state.v = b.dataset.v; render(); }));
+
+      MV.mountModal(MV.modal({
+        id: 'm-new', title: 'New project', subtitle: 'Usually created automatically when a lead is converted.',
+        body: `<div class="space-y-4">
+          ${MV.field('From confirmed lead', MV.select(['Zenova Pharma (L-1039) – pending confirmation', 'Create without lead']))}
+          ${MV.field('Project title', MV.input('placeholder="e.g. GLP-1 MoA Animation"'))}
+          <div class="grid gap-4 sm:grid-cols-2">
+            ${MV.field('Project manager', MV.select(MV.team.filter((t) => t.dept === 'Delivery').map((t) => t.name)))}
+            ${MV.field('Delivery date', MV.input('type="date" value="2027-01-15"'))}
+            ${MV.field('Value (₹)', MV.input('type="number" placeholder="500000"'))}
+            ${MV.field('Type', MV.select(['MoA Animation', 'Patient Education', '3D Surgical Animation', 'Corporate Film', 'Social Media Reels']))}
+          </div>
+        </div>`,
+        footer: `<button class="${MV.btn.secondary}" data-close>Cancel</button><button class="${MV.btn.primary}" data-close data-toast="Project created – kickoff tasks added"><i data-lucide="rocket" class="h-4 w-4"></i>Create project</button>`,
+      }));
+
+      render();
+    });
+  </script>
+</body>
+</html>

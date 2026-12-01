@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Proposals · Medviber</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/layout.js"></script>
+</head>
+<body data-page="proposals">
+  <aside id="sidebar"></aside>
+  <div class="lg:pl-64">
+    <header id="topbar"></header>
+    <main class="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8">
+      <div id="header"></div>
+      <section id="stats" class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4"></section>
+
+      <div class="mv-card overflow-hidden">
+        <div class="flex flex-col gap-3 border-b border-slate-100 p-4 md:flex-row md:items-center md:justify-between">
+          <div class="mv-scroll flex gap-2 overflow-x-auto" data-pills id="pills"></div>
+          <div class="relative md:w-72">
+            <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+            <input id="q" placeholder="Search proposals…" class="mv-input !pl-9" />
+          </div>
+        </div>
+        <div class="mv-scroll overflow-x-auto">
+          <table class="mv-table w-full min-w-[980px]">
+            <thead><tr><th>Proposal</th><th>Client</th><th class="text-right">Value</th><th>Status</th><th>Sent</th><th>Valid till</th><th>Owner</th><th class="w-10"></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    MV.ready(() => {
+      MV.$('#header').innerHTML = MV.pageHeader({
+        title: 'Proposals',
+        subtitle: 'Proposals shared with prospects after the demo. Accepting one confirms the order.',
+        actions: `<button class="${MV.btn.primary}" data-open-modal="m-prop"><i data-lucide="plus" class="h-4 w-4"></i>Add proposal</button>`,
+      });
+
+      function stats() {
+        const P = MV.proposals;
+        const open = P.filter((p) => ['Sent', 'Negotiating'].includes(p.status));
+        const won = P.filter((p) => p.status === 'Accepted');
+        const decided = P.filter((p) => ['Accepted', 'Rejected', 'Expired'].includes(p.status));
+        const s = [
+          ['Open pipeline', MV.inrShort(open.reduce((a, p) => a + p.value, 0)), `${open.length} proposals awaiting reply`, 'hourglass', 'amber'],
+          ['Won (last 60 days)', MV.inrShort(won.reduce((a, p) => a + p.value, 0)), `${won.length} accepted`, 'trophy', 'green'],
+          ['Win rate', Math.round((won.length / decided.length) * 100) + '%', `${won.length} of ${decided.length} decided`, 'target', 'brand'],
+          ['Avg. deal size', MV.inrShort(Math.round(P.reduce((a, p) => a + p.value, 0) / P.length)), 'across all proposals', 'indian-rupee', 'blue'],
+        ];
+        MV.$('#stats').innerHTML = s.map(([l, v, sub, i, t]) => `
+          <div class="mv-card p-4">
+            <div class="flex items-center gap-2 text-sm text-slate-500">${MV.iconChip(i, t, 'h-7 w-7')}${l}</div>
+            <p class="mt-3 text-2xl font-bold tracking-tight text-slate-900">${v}</p>
+            <p class="text-xs text-slate-500">${sub}</p>
+          </div>`).join('');
+      }
+
+      const filters = ['All', 'Sent', 'Negotiating', 'Accepted', 'Rejected', 'Expired'];
+      const state = { f: 'All', q: '' };
+      function pills() {
+        MV.$('#pills').innerHTML = filters.map((f) => {
+          const c = f === 'All' ? MV.proposals.length : MV.proposals.filter((p) => p.status === f).length;
+          return `<button class="mv-pill shrink-0" aria-selected="${f === state.f}" data-f="${f}">${f}<span class="mv-pill-count">${c}</span></button>`;
+        }).join('');
+      }
+
+      function rows() {
+        const q = state.q.toLowerCase();
+        const list = MV.proposals.filter((p) => (state.f === 'All' || p.status === state.f) && (!q || (p.title + p.company + p.id).toLowerCase().includes(q)));
+        MV.$('#rows').innerHTML = list.map((p) => {
+          const open = ['Sent', 'Negotiating'].includes(p.status);
+          const left = MV.daysFromToday(p.validTill);
+          return `
+            <tr>
+              <td>
+                <div class="flex items-center gap-3">
+                  <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-rose-50 text-rose-500"><i data-lucide="file-text" class="h-4 w-4"></i></span>
+                  <div class="min-w-0"><p class="max-w-[280px] truncate font-medium text-slate-900">${p.title}</p><p class="text-xs text-slate-500">${p.id} · v${p.version}</p></div>
+                </div>
+              </td>
+              <td>${p.leadId ? `<a href="lead-detail.html?id=${p.leadId}&tab=proposal" class="text-slate-700 hover:text-brand-700 hover:underline">${p.company}</a>` : `<span class="text-slate-700">${p.company}</span>`}</td>
+              <td class="text-right font-semibold tabular-nums text-slate-900">${MV.inr(p.value)}</td>
+              <td>${MV.badge(p.status)}</td>
+              <td class="text-slate-500">${MV.date(p.sent)}</td>
+              <td>${open ? (left < 0 ? '<span class="text-rose-600">Expired</span>' : `<span class="${left <= 14 ? 'text-amber-700' : 'text-slate-600'}">${left} days left</span>`) : `<span class="text-slate-400">${MV.date(p.validTill)}</span>`}</td>
+              <td>${MV.avatar(p.owner, 'h-7 w-7 text-[10px]')}</td>
+              <td>
+                <div class="relative" data-dropdown>
+                  <button class="${MV.btn.icon}" data-dropdown-btn><i data-lucide="ellipsis-vertical" class="h-4 w-4"></i></button>
+                  <div data-dropdown-menu class="mv-menu hidden absolute right-0 z-30 mt-1 w-48 rounded-xl bg-white p-1.5 text-left shadow-pop ring-1 ring-slate-900/5">
+                    ${open ? `<button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-50" data-act="Accepted" data-id="${p.id}"><i data-lucide="badge-check" class="h-4 w-4 text-emerald-500"></i>Mark accepted</button>
+                    <button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-50" data-act="Negotiating" data-id="${p.id}"><i data-lucide="messages-square" class="h-4 w-4 text-amber-500"></i>Negotiating</button>
+                    <button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-50" data-act="Rejected" data-id="${p.id}"><i data-lucide="circle-x" class="h-4 w-4 text-rose-500"></i>Mark rejected</button>
+                    <div class="my-1 h-px bg-slate-100"></div>` : ''}
+                    <button class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-50" data-toast="Downloading ${p.id}.pdf" data-toast-tone="blue"><i data-lucide="download" class="h-4 w-4 text-slate-400"></i>Download PDF</button>
+                  </div>
+                </div>
+              </td>
+            </tr>`;
+        }).join('') || `<tr><td colspan="8" class="py-12 text-center text-slate-500">No proposals found.</td></tr>`;
+        MV.icons();
+      }
+
+      function render() { stats(); pills(); rows(); MV.icons(); }
+
+      MV.$('#pills').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { state.f = b.dataset.f; render(); } });
+      MV.$('#q').addEventListener('input', (e) => { state.q = e.target.value; rows(); });
+      MV.$('#rows').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-act]');
+        if (!b) return;
+        const p = MV.proposal(b.dataset.id);
+        p.status = b.dataset.act;
+        if (p.status === 'Accepted' && p.leadId) MV.lead(p.leadId).stage = 'confirmed';
+        render();
+        MV.toast(p.status === 'Accepted' ? `🎉 <b>${p.company}</b> accepted — order confirmed. Convert it to a project from the lead page.` : `${p.id} marked as <b>${p.status}</b>`, p.status === 'Rejected' ? 'red' : 'brand');
+      });
+
+      const leads = MV.leads.filter((l) => ['demo', 'proposal'].includes(l.stage));
+      MV.mountModal(MV.modal({
+        id: 'm-prop', title: 'Add proposal', subtitle: 'Record the proposal you shared with the client.',
+        body: `<div class="space-y-4">
+          ${MV.field('Lead', MV.select(leads.map((l) => `${l.company} (${l.id})`)))}
+          ${MV.field('Title', MV.input('placeholder="e.g. GLP-1 MoA Animation – 2.5 min"'))}
+          <div class="grid gap-4 sm:grid-cols-2">
+            ${MV.field('Value (₹, excl. GST)', MV.input('type="number" placeholder="500000"'))}
+            ${MV.field('Valid till', MV.input('type="date" value="2026-12-24"'))}
+          </div>
+          ${MV.uploader('Drop proposal PDF here or <span class="text-brand-700 font-medium">browse</span>', 'PDF up to 20 MB')}
+        </div>`,
+        footer: `<button class="${MV.btn.secondary}" data-close>Cancel</button><button class="${MV.btn.primary}" id="prop-go"><i data-lucide="check" class="h-4 w-4"></i>Save proposal</button>`,
+      }));
+      MV.$('#prop-go').addEventListener('click', () => {
+        MV.closeModal('m-prop');
+        MV.proposals.unshift({ id: 'PR-089', leadId: 'L-1039', company: 'Zenova Pharma', title: 'GLP-1 MoA Animation – 2.5 min, EN + HI', value: 520000, sent: '2026-11-24', validTill: '2026-12-24', status: 'Sent', owner: 2, version: 1 });
+        MV.lead('L-1039').stage = 'proposal';
+        render();
+        MV.toast('Proposal <b>PR-089</b> saved — lead moved to <b>Proposal shared</b>');
+      });
+
+      render();
+      if (MV.param('new')) MV.openModal('m-prop');
+    });
+  </script>
+</body>
+</html>
